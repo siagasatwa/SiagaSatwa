@@ -326,8 +326,30 @@ class OfficerAccountViewModel @Inject constructor(
     val teams: StateFlow<List<ResponseTeam>> = teamRepository.teams
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val _gpsLabel = MutableStateFlow<String?>(null)
+    val gpsLabel: StateFlow<String?> = _gpsLabel.asStateFlow()
+    private val _gpsUpdatedAt = MutableStateFlow<Long?>(null)
+    val gpsUpdatedAt: StateFlow<Long?> = _gpsUpdatedAt.asStateFlow()
+
     init {
         viewModelScope.launch { teamRepository.refresh() }
+        refreshLocation()
+    }
+
+    fun refreshLocation() = viewModelScope.launch {
+        runCatching {
+            val pt = location.current()
+            val addr = if (!pt.isDemo) addressResolver.resolve(pt.lat, pt.lng) else null
+            _gpsLabel.value = addr ?: "Braja Selebah"
+            _gpsUpdatedAt.value = System.currentTimeMillis()
+        }
+    }
+
+    fun updateProfile(name: String, phone: String, domicile: String) = viewModelScope.launch {
+        val current = auth.currentUser.first() ?: return@launch
+        runCatching {
+            auth.updateProfile(name.trim(), current.email, phone.trim(), domicile.trim())
+        }
     }
 
     fun addTeam(label: String, detail: String, accountEmail: String?, useCurrentGps: Boolean) = viewModelScope.launch {

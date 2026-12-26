@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,7 +74,9 @@ import id.siagasatwa.core.ui.theme.ForestGreen
 import id.siagasatwa.core.ui.theme.Ink
 import id.siagasatwa.core.ui.theme.InkMuted
 import id.siagasatwa.core.ui.theme.InkSubtle
+import id.siagasatwa.core.ui.theme.Outline
 import id.siagasatwa.core.ui.theme.PinkDeep
+import id.siagasatwa.core.ui.theme.SiagaTheme
 import id.siagasatwa.feature.report.list.ReportRow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -160,17 +163,14 @@ fun AccountContent(
 ) {
     Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text("Akun saya", style = MaterialTheme.typography.headlineMedium, color = Ink)
-            Text(
-                "Beranda",
-                style = MaterialTheme.typography.labelMedium,
-                color = ForestGreen,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onBack).padding(vertical = 8.dp, horizontal = 6.dp),
-            )
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Rounded.Home, contentDescription = "Beranda", tint = ForestGreen)
+            }
         }
         HorizontalDivider(color = Divider)
         LazyColumn(
@@ -221,10 +221,26 @@ fun AccountContent(
                         Text("Lapor sebagai anonim", style = MaterialTheme.typography.labelMedium, color = Ink)
                         Text("Nama & nomormu tidak dikirim ke petugas", style = MaterialTheme.typography.labelSmall, color = InkMuted)
                     }
-                    Switch(checked = anonymous, onCheckedChange = onAnonymous, colors = SwitchDefaults.colors(checkedTrackColor = ActionPink))
+                    Switch(
+                        checked = anonymous,
+                        onCheckedChange = onAnonymous,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = ActionPink,
+                            checkedThumbColor = Color.White,
+                            uncheckedTrackColor = Outline,
+                            uncheckedThumbColor = Color.White,
+                            uncheckedBorderColor = Color.Transparent,
+                        ),
+                    )
                 }
             }
-            item { OutlinePillButton("Keluar dari akun", onClick = onLogout, modifier = Modifier.fillMaxWidth()) }
+            item {
+                SolidPillButton(
+                    text = "Keluar dari akun",
+                    onClick = onLogout,
+                    color = SiagaTheme.status.darurat,
+                )
+            }
             DebugInfo.appCheckDebugToken?.let { token -> item { AppCheckTokenCard(token) } }
         }
     }

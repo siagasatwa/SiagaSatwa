@@ -60,6 +60,7 @@ import id.siagasatwa.core.ui.component.PillButton
 import id.siagasatwa.core.ui.theme.ActionPink
 import id.siagasatwa.core.ui.theme.InkMuted
 import id.siagasatwa.core.ui.theme.InkSubtle
+import id.siagasatwa.core.ui.theme.Outline
 import id.siagasatwa.core.ui.theme.PinkDeep
 import id.siagasatwa.core.ui.theme.SurfaceMuted
 import id.siagasatwa.core.ui.theme.TintLime
@@ -126,12 +127,26 @@ fun OnboardingScreen(onCitizen: () -> Unit, onOfficer: () -> Unit, viewModel: On
                     Text(p.name, style = MaterialTheme.typography.titleSmall)
                     Text(p.why, style = MaterialTheme.typography.labelSmall, color = InkSubtle)
                 }
-                Switch(checked = enabled[i], onCheckedChange = { enabled[i] = it }, colors = SwitchDefaults.colors(checkedTrackColor = ActionPink))
+                Switch(
+                    checked = enabled[i],
+                    onCheckedChange = { enabled[i] = it },
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = ActionPink,
+                        checkedThumbColor = Color.White,
+                        uncheckedTrackColor = Outline,
+                        uncheckedThumbColor = Color.White,
+                        uncheckedBorderColor = Color.Transparent,
+                    ),
+                )
             }
         }
         Column(Modifier.fillMaxWidth().background(TintLime, RoundedCornerShape(22.dp)).padding(14.dp)) {
             Row(Modifier.clickable(role = Role.Checkbox) { consent = !consent }, verticalAlignment = Alignment.Top) {
-                Checkbox(checked = consent, onCheckedChange = { consent = it }, colors = CheckboxDefaults.colors(checkedColor = ActionPink))
+                Checkbox(
+                    checked = consent,
+                    onCheckedChange = { consent = it },
+                    colors = CheckboxDefaults.colors(checkedColor = ActionPink, uncheckedColor = Color(0xFF8A8A85)),
+                )
                 Text(
                     buildAnnotatedString {
                         append("Saya setuju lokasi, foto, dan waktu laporan dipakai untuk mitigasi konflik dan riset konservasi, sesuai ")
@@ -147,7 +162,17 @@ fun OnboardingScreen(onCitizen: () -> Unit, onOfficer: () -> Unit, viewModel: On
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Lapor sebagai anonim", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                Switch(checked = anonymous, onCheckedChange = { anonymous = it }, colors = SwitchDefaults.colors(checkedTrackColor = ActionPink))
+                Switch(
+                    checked = anonymous,
+                    onCheckedChange = { anonymous = it },
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = ActionPink,
+                        checkedThumbColor = Color.White,
+                        uncheckedTrackColor = Outline,
+                        uncheckedThumbColor = Color.White,
+                        uncheckedBorderColor = Color.Transparent,
+                    ),
+                )
             }
         }
         PillButton(

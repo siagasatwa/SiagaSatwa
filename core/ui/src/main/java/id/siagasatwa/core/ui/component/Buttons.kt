@@ -16,9 +16,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import id.siagasatwa.core.ui.theme.ActionPink
 import id.siagasatwa.core.ui.theme.Ink
+import id.siagasatwa.core.ui.theme.InkMuted
 import id.siagasatwa.core.ui.theme.Outline
 
 /** Tombol pil utama (pink), tinggi 54 dp. Teks otomatis kapital seperti di prototype. */
@@ -28,7 +30,7 @@ fun PillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    color: androidx.compose.ui.graphics.Color = ActionPink,
+    color: Color = ActionPink,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Button(
@@ -37,7 +39,11 @@ fun PillButton(
         modifier = modifier.fillMaxWidth().height(54.dp).pressScale(interaction),
         interactionSource = interaction,
         shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(containerColor = color),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = color,
+            disabledContainerColor = Color(0xFFE9E9E4),
+            disabledContentColor = InkMuted,
+        ),
         contentPadding = PaddingValues(horizontal = 24.dp),
     ) {
         Text(text.uppercase(), style = MaterialTheme.typography.labelLarge)

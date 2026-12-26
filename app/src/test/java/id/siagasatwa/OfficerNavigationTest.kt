@@ -149,8 +149,8 @@ class OfficerNavigationTest {
         click("Inbox")
         waitText("Inbox Petugas")
 
-        // 3. Inbox → 1 SOS aktif (buka Peta dengan filter SOS, restore=false) → Inbox (bottom bar)
-        click("1 SOS aktif")
+        // 3. Inbox → kartu SOS (buka Peta dengan filter SOS, restore=false) → Inbox (bottom bar)
+        click("Warga Uji minta bantuan")
         waitText("Peta Laporan")
         click("Inbox")
         waitText("Inbox Petugas")

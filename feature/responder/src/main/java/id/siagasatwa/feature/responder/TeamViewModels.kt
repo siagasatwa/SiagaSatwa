@@ -244,6 +244,13 @@ class TeamAccountViewModel @Inject constructor(
         _updatingLocation.value = false
     }
 
+    fun updateProfile(name: String, phone: String, domicile: String) = viewModelScope.launch {
+        val current = auth.currentUser.first() ?: return@launch
+        runCatching {
+            auth.updateProfile(name.trim(), current.email, phone.trim(), domicile.trim())
+        }
+    }
+
     fun logout(done: () -> Unit) = viewModelScope.launch {
         auth.logout()
         done()

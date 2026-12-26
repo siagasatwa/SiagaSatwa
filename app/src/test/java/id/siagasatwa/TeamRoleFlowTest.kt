@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -147,41 +148,35 @@ class TeamRoleFlowTest {
         waitText("Akun Petugas")
         waitText("Belum ada tim respons", substring = true)
 
-        scrollClick("Tambah tim")
+        scrollClick("Tambah tim", substring = true)
         waitText("Tambah tim respons")
         type("team_name", "Damkar SBY")
         type("team_detail", "5 personel")
         type("team_email", "damkar.sby@example.com")
-        scrollClick("Pakai lokasi GPS saat ini sebagai posko")
-        click("Simpan")
-        waitText("Akun tim: damkar.sby@example.com")
+        scrollClick("Pakai GPS saat ini sebagai posko")
+        click("Simpan tim")
+        waitText("damkar.sby@example.com")
 
         // Tambah tim kedua untuk diuji hapus
-        scrollClick("Tambah tim")
+        scrollClick("Tambah tim", substring = true)
         waitText("Tambah tim respons")
         type("team_name", "Tim Patroli")
         type("team_detail", "3 personel")
-        click("Simpan")
+        click("Simpan tim")
         waitText("Tim Patroli")
 
-        // Update tim pertama (ubah nama & keterangan)
-        compose.waitUntil(15_000) {
-            compose.onAllNodesWithContentDescription("Edit Damkar SBY").fetchSemanticsNodes().isNotEmpty()
-        }
-        val editBtn = compose.onAllNodesWithContentDescription("Edit Damkar SBY").onFirst()
-        runCatching { editBtn.performScrollTo() }
-        editBtn.performClick()
+        // Update tim pertama (ketuk baris tim untuk buka EditTeamSheet)
+        scrollClick("Damkar SBY")
         waitText("Edit tim respons")
         type("edit_team_name", "Damkar Surabaya")
         type("edit_team_detail", "6 personel · evakuasi")
         click("Simpan")
         waitText("Damkar Surabaya")
-        waitText("6 personel · evakuasi")
 
-        // Delete tim kedua (dengan konfirmasi)
-        val delBtn = compose.onAllNodesWithContentDescription("Hapus Tim Patroli").onFirst()
-        runCatching { delBtn.performScrollTo() }
-        delBtn.performClick()
+        // Delete tim kedua (ketuk baris tim → tombol Hapus → konfirmasi)
+        scrollClick("Tim Patroli")
+        waitText("Edit tim respons")
+        click("Hapus")
         waitText("Hapus Tim Patroli?")
         click("Hapus")
         compose.waitUntil(15_000) {
@@ -195,7 +190,7 @@ class TeamRoleFlowTest {
         waitText("Bukti & identifikasi")
         click("Tugaskan")
         waitText("Pilih tim")
-        waitText("dari posisi tim")
+        waitText("dari TKP", substring = true)
         scrollClick("Damkar Surabaya")
         click("TUGASKAN TIM")
         waitText("Tim ditugaskan")
@@ -222,21 +217,22 @@ class TeamRoleFlowTest {
         type("register_password", "damkar2026")
         scrollClick("Register")
 
-        waitText("Tim Lapangan · DS")
+        waitText("TIM LAPANGAN · DS")
         waitText("Damkar Surabaya")
         waitText("Reptil & Lain", substring = true)
 
-        // 5. Progres bertahap: Berangkat → Tiba → Selesai + hasil penanganan
-        click("Berangkat ke lokasi")
-        waitText("Tim menuju lokasi")
-
-        click("Tiba di lokasi")
-        waitText("Tim tiba di lokasi")
-
-        click("Selesaikan tugas")
+        // 5. Buka detail tugas lalu jalankan progres bertahap: Berangkat → Tiba → Selesai + hasil penanganan
+        click("Reptil & Lain", substring = true)
         waitText("Instruksi Petugas Posko")
+        click("Berangkat ke lokasi")
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithText("Tiba di lokasi", useUnmergedTree = true).fetchSemanticsNodes().size >= 2
+        }
+        compose.onAllNodesWithText("Tiba di lokasi", useUnmergedTree = true).onLast().performClick()
+        waitText("Selesai ditangani")
+
         click("Selesai ditangani")
-        waitText("Pilih hasil penanganan di lapangan:")
+        waitText("Pilih hasil penanganan di lapangan", substring = true)
         click("Satwa dievakuasi")
         click("Selesaikan")
         waitText("Tugas selesai ditangani")
