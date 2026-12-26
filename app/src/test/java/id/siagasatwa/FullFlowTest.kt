@@ -239,23 +239,23 @@ class FullFlowTest {
 
         // ---------- 12 Inbox ----------
         waitText("Inbox Petugas")
-        waitText("Tidak ada SOS")
+        waitText("PETUGAS BKSDA")
         shot("inbox")
 
         // Buat tim respons dulu di Akun Petugas (tanpa tim simulasi).
         click("Akun")
         waitText("Akun Petugas")
-        scrollClick("Tambah tim")
+        scrollClick("Tambah tim", substring = true)
         waitText("Tambah tim respons")
         type("team_name", "Unit Respon Gajah")
         type("team_detail", "5 personel · gajah jinak")
-        click("Simpan")
+        click("Simpan tim")
         waitText("Unit Respon Gajah")
         click("Inbox")
         waitText("Inbox Petugas")
 
         // Laporan warga tadi muncul di inbox petugas → 14 Detail.
-        lazyScrollClick("Mamalia Besar — masuk kebun/pemukiman ›")
+        lazyScrollClick("Mamalia Besar", substring = true)
         waitText("Bukti & identifikasi")
         shot("detail_petugas")
         click("Verifikasi")

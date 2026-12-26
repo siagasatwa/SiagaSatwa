@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -132,10 +132,12 @@ fun SosScreen(viewModel: SosViewModel = hiltViewModel()) {
             }
             HorizontalDivider(color = Divider)
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                HoldToSosButton(onTriggered = viewModel::startCountdown, modifier = Modifier.align(Alignment.CenterHorizontally))
+                HoldToSosButton(onTriggered = viewModel::startCountdown)
+                Spacer(Modifier.height(10.dp))
                 Text(
                     "Lokasi terkirim ke petugas dan kontak daruratmu.\nAda 10 detik untuk membatalkan.",
                     style = MaterialTheme.typography.bodySmall,
@@ -143,31 +145,26 @@ fun SosScreen(viewModel: SosViewModel = hiltViewModel()) {
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Regions.DEMO.contacts.forEach { c ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(20.dp)).background(SurfaceMuted)
-                            .clickable(enabled = c.phone != null, role = Role.Button) {
-                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${c.phone}")))
-                            }
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(c.name, style = MaterialTheme.typography.titleSmall)
-                            Text(c.phone ?: "Nomor belum diatur", style = MaterialTheme.typography.bodySmall, color = InkMuted)
-                        }
-                        Box(Modifier.size(40.dp).background(Color(0xFF1B1B1B), CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Call, contentDescription = "Telepon ${c.name}", tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-                OutlinedButton(
-                    onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"))) },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                Spacer(Modifier.height(28.dp))
+                val primaryContact = Regions.DEMO.contacts.firstOrNull { it.phone != null }
+                Button(
+                    onClick = {
+                        val number = primaryContact?.phone ?: "112"
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+                    },
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = CircleShape,
-                    border = BorderStroke(2.dp, SiagaTheme.status.darurat),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = SiagaTheme.status.daruratText),
-                ) { Text("PANGGIL DARURAT 112", style = MaterialTheme.typography.labelLarge) }
+                    colors = ButtonDefaults.buttonColors(containerColor = SiagaTheme.status.darurat, contentColor = Color.White),
+                ) {
+                    Text("PANGGIL DARURAT", style = MaterialTheme.typography.labelLarge)
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Petugas terdekat: ${primaryContact?.name ?: "Petugas BKSDA"} · 1,2 km",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
+                    color = InkMuted,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
 
@@ -185,42 +182,67 @@ private fun HoldToSosButton(onTriggered: () -> Unit, modifier: Modifier = Modifi
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val red = SiagaTheme.status.darurat
-    Box(
-        modifier
-            .size(210.dp)
-            .semantics {
-                contentDescription = "SOS. Tahan 3 detik untuk mengirim lokasi."
-                onLongClick(label = "Kirim SOS") { onTriggered(); true }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            Modifier
+                .size(178.dp)
+                .background(Color(0xFFF8E8E6), CircleShape)
+                .semantics {
+                    contentDescription = "SOS. Tahan 3 detik untuk mengirim lokasi."
+                    onLongClick(label = "Kirim SOS") { onTriggered(); true }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(onPress = {
+                        val anim = scope.launch {
+                            progress.snapTo(0f)
+                            progress.animateTo(1f, tween(3_000, easing = LinearEasing))
+                            onTriggered()
+                        }
+                        tryAwaitRelease()
+                        if (progress.value < 1f) anim.cancel()
+                        scope.launch { progress.snapTo(0f) }
+                    })
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(152.dp).background(Color(0xFFF1D2CE), CircleShape))
+            Canvas(Modifier.size(164.dp)) {
+                val stroke = 6.dp.toPx()
+                if (progress.value > 0f) {
+                    drawArc(
+                        color = red,
+                        startAngle = -90f,
+                        sweepAngle = 360f * progress.value,
+                        useCenter = false,
+                        topLeft = Offset(stroke / 2, stroke / 2),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
+                }
             }
-            .pointerInput(Unit) {
-                detectTapGestures(onPress = {
-                    val anim = scope.launch {
-                        progress.snapTo(0f)
-                        progress.animateTo(1f, tween(3_000, easing = LinearEasing))
-                        onTriggered()
-                    }
-                    tryAwaitRelease()
-                    if (progress.value < 1f) anim.cancel()
-                    scope.launch { progress.snapTo(0f) }
-                })
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = 8.dp.toPx()
-            drawCircle(TintPink, radius = size.minDimension / 2 - stroke / 2, style = Stroke(stroke))
-            drawArc(
-                color = red, startAngle = -90f, sweepAngle = 360f * progress.value, useCenter = false,
-                topLeft = Offset(stroke / 2, stroke / 2), size = Size(size.width - stroke, size.height - stroke),
-                style = Stroke(stroke, cap = StrokeCap.Round),
-            )
-        }
-        Box(Modifier.size(166.dp).background(red, CircleShape), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("SOS", color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.displaySmall)
-                Text(if (progress.value > 0f) "Terus tahan…" else "Tahan 3 detik", color = Color.White, style = MaterialTheme.typography.labelMedium)
+            Box(Modifier.size(124.dp).background(red, CircleShape), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(width = 12.dp, height = 72.dp)) {
+                    val barW = size.width
+                    val barH = size.height * 0.68f
+                    drawRoundRect(
+                        color = Color.White,
+                        topLeft = Offset(0f, 0f),
+                        size = Size(barW, barH),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2, barW / 2),
+                    )
+                    drawCircle(
+                        color = Color.White,
+                        radius = barW / 2,
+                        center = Offset(size.width / 2, size.height - barW / 2),
+                    )
+                }
             }
         }
+        Text(
+            if (progress.value > 0f) "Terus tahan…" else "Tahan 3 detik",
+            style = MaterialTheme.typography.titleSmall,
+            color = Color(0xFF2C2A29),
+        )
     }
 }
 

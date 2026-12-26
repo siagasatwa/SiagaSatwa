@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -93,12 +94,19 @@ fun SentScreen(onClose: () -> Unit, onOpenReport: (String) -> Unit, viewModel: S
         Box(Modifier.fillMaxWidth().height(150.dp).background(TintPink, RoundedCornerShape(32.dp)), contentAlignment = Alignment.Center) {
             StatusIllustration(StatusArt.SENT, Modifier.size(160.dp, 133.dp))
         }
-        Text(if (offline) "Laporan Tersimpan" else "Laporan Terkirim!", style = MaterialTheme.typography.displaySmall)
+        Text(
+            if (offline) "Laporan Tersimpan" else "Laporan Terkirim!",
+            style = MaterialTheme.typography.displaySmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Text(
             if (offline) "Belum ada sinyal. Laporan akan terkirim otomatis begitu ponsel tersambung, dengan waktu kejadian asli."
             else "Terima kasih. Laporanmu sudah diterima petugas dan tim respon desa. Hanya kamu dan petugas yang bisa melihatnya.",
             style = MaterialTheme.typography.bodyMedium,
             color = InkMuted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
         SummaryCard(r)
         Timeline(r, offline)
@@ -107,7 +115,13 @@ fun SentScreen(onClose: () -> Unit, onOpenReport: (String) -> Unit, viewModel: S
             Switch(
                 checked = notify,
                 onCheckedChange = viewModel::setNotify,
-                colors = SwitchDefaults.colors(checkedTrackColor = ActionPink),
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = ActionPink,
+                    checkedThumbColor = Color.White,
+                    uncheckedTrackColor = Outline,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedBorderColor = Color.Transparent,
+                ),
             )
         }
         Spacer(Modifier.height(4.dp))

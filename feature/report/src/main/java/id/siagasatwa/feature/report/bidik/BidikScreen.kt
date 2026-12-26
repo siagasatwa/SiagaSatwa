@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -72,16 +74,27 @@ fun BidikScreen(onClose: () -> Unit, onDone: () -> Unit, viewModel: BidikViewMod
         Box(Modifier.fillMaxSize().background(Color(0xFF10301C))) {
             CameraPreview(imageCapture = null, modifier = Modifier.fillMaxSize())
 
-            // Garis bidik di tengah layar
-            Canvas(Modifier.align(Alignment.Center).padding(bottom = 220.dp).size(72.dp)) {
-                val c = Offset(size.width / 2, size.height / 2)
-                drawCircle(Color.White, radius = size.minDimension * 0.34f, center = c, style = Stroke(width = 3.dp.toPx()))
-                val l = size.minDimension / 2
-                drawLine(Color.White, Offset(c.x, 0f), Offset(c.x, c.y - l * 0.5f), 3.dp.toPx())
-                drawLine(Color.White, Offset(c.x, c.y + l * 0.5f), Offset(c.x, size.height), 3.dp.toPx())
-                drawLine(Color.White, Offset(0f, c.y), Offset(c.x - l * 0.5f, c.y), 3.dp.toPx())
-                drawLine(Color.White, Offset(c.x + l * 0.5f, c.y), Offset(size.width, c.y), 3.dp.toPx())
-                drawCircle(Color(0xFFF28DB0), radius = 4.dp.toPx(), center = c)
+            // Garis horizon putus-putus + garis bidik di tengah layar
+            Box(Modifier.align(Alignment.Center).fillMaxWidth().padding(bottom = 220.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxWidth().height(2.dp)) {
+                    drawLine(
+                        color = Color(0xB3FFFFFF),
+                        start = Offset(0f, size.height / 2),
+                        end = Offset(size.width, size.height / 2),
+                        strokeWidth = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f),
+                    )
+                }
+                Canvas(Modifier.size(72.dp)) {
+                    val c = Offset(size.width / 2, size.height / 2)
+                    drawCircle(Color.White, radius = size.minDimension * 0.34f, center = c, style = Stroke(width = 3.dp.toPx()))
+                    val l = size.minDimension / 2
+                    drawLine(Color.White, Offset(c.x, 0f), Offset(c.x, c.y - l * 0.5f), 3.dp.toPx())
+                    drawLine(Color.White, Offset(c.x, c.y + l * 0.5f), Offset(c.x, size.height), 3.dp.toPx())
+                    drawLine(Color.White, Offset(0f, c.y), Offset(c.x - l * 0.5f, c.y), 3.dp.toPx())
+                    drawLine(Color.White, Offset(c.x + l * 0.5f, c.y), Offset(size.width, c.y), 3.dp.toPx())
+                    drawCircle(Color(0xFFF28DB0), radius = 4.dp.toPx(), center = c)
+                }
             }
 
             Column(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -110,16 +123,50 @@ fun BidikScreen(onClose: () -> Unit, onDone: () -> Unit, viewModel: BidikViewMod
                 }
                 if (canAim) {
                     val az = reading?.let { viewModel.trueAzimuth(it) }
-                    Text(
-                        az?.let { "${it.roundToInt()}° · ${GeoMath.cardinal(it)}" } ?: "—",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
+                    Column(
+                        Modifier
                             .align(Alignment.CenterHorizontally)
-                            .background(Color(0x991B1B1B), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 18.dp, vertical = 8.dp),
-                    )
+                            .width(300.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0x991B1B1B))
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                az?.let { GeoMath.cardinalShort((it - 45.0 + 360.0) % 360.0) } ?: "",
+                                color = Color(0xB3FFFFFF),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                            Text(
+                                az?.let { "${it.roundToInt()}° · ${GeoMath.cardinal(it)}" } ?: "—",
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleSmall,
+                                textAlign = TextAlign.Center,
+                            )
+                            Text(
+                                az?.let { GeoMath.cardinalShort((it + 45.0) % 360.0) } ?: "",
+                                color = Color(0xB3FFFFFF),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                        Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+                            val ticks = 15
+                            val step = size.width / (ticks - 1)
+                            val mid = ticks / 2
+                            for (i in 0 until ticks) {
+                                val x = i * step
+                                val isCenter = i == mid
+                                drawLine(
+                                    color = if (isCenter) Color(0xFFCC3A6B) else Color(0x99FFFFFF),
+                                    start = Offset(x, if (isCenter) 0f else 4.dp.toPx()),
+                                    end = Offset(x, size.height),
+                                    strokeWidth = if (isCenter) 3.dp.toPx() else 1.5.dp.toPx(),
+                                )
+                            }
+                        }
+                    }
                 }
                 if (reading?.isShaky == true) {
                     Text(
@@ -131,24 +178,41 @@ fun BidikScreen(onClose: () -> Unit, onDone: () -> Unit, viewModel: BidikViewMod
                 }
             }
 
-            BottomPanel(
-                state = state,
-                canAim = canAim,
-                depression = reading?.depressionDeg,
-                onLockDirection = viewModel::lockDirection,
-                onManualDirection = viewModel::lockManualDirection,
-                onLockDistance = viewModel::lockDistance,
-                onBucket = viewModel::chooseBucket,
-                onReset = viewModel::reset,
-                onConfirm = {
-                    if (!closing) {
-                        closing = true
-                        viewModel.confirm()
-                        onDone()
-                    }
-                },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .background(Color(0x991B1B1B), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Shield, contentDescription = null, tint = Color(0xFFF7B5CB), modifier = Modifier.size(16.dp))
+                    Text(
+                        "Ambil dari jarak aman, keselamatan Anda lebih penting dari foto.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White,
+                    )
+                }
+                BottomPanel(
+                    state = state,
+                    canAim = canAim,
+                    depression = reading?.depressionDeg,
+                    onLockDirection = viewModel::lockDirection,
+                    onManualDirection = viewModel::lockManualDirection,
+                    onLockDistance = viewModel::lockDistance,
+                    onBucket = viewModel::chooseBucket,
+                    onReset = viewModel::reset,
+                    onConfirm = {
+                        if (!closing) {
+                            closing = true
+                            viewModel.confirm()
+                            onDone()
+                        }
+                    },
+                )
+            }
 
             if (viewModel.needsCalibration(reading)) {
                 CalibrationOverlay(onDismiss = viewModel::dismissCalibration)
@@ -186,14 +250,6 @@ private fun BottomPanel(
                         .background(if (s.ordinal <= state.step.ordinal) MaterialTheme.colorScheme.primary else Color(0xFFEFEFEA)),
                 )
             }
-        }
-        Row(
-            Modifier.fillMaxWidth().background(SurfaceMuted, RoundedCornerShape(14.dp)).padding(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.Shield, contentDescription = null, tint = PinkDeep, modifier = Modifier.size(16.dp))
-            Text("Ambil dari jarak aman, keselamatan Anda lebih penting dari foto.", style = MaterialTheme.typography.bodySmall)
         }
 
         when (state.step) {

@@ -166,7 +166,17 @@ fun AssignScreen(
                             Text("Peringatan ke warga sekitar", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp))
                             Text("Notifikasi ke HP warga radius 2 km, tanpa koordinat presisi", style = MaterialTheme.typography.bodySmall, color = InkMuted)
                         }
-                        Switch(checked = form.alertResidents, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = ActionPink))
+                        Switch(
+                            checked = form.alertResidents,
+                            onCheckedChange = null,
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = ActionPink,
+                                checkedThumbColor = Color.White,
+                                uncheckedTrackColor = Outline,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedBorderColor = Color.Transparent,
+                            ),
+                        )
                     }
                     if (form.alertResidents) {
                         Row(
@@ -202,76 +212,66 @@ private fun Label(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun TeamCard(option: TeamOption, selected: Boolean, onClick: () -> Unit) {
     val t = option.team
-    val tint = when (t.id) {
-        ResponseTeam.VILLAGE.id -> TintLime
-        ResponseTeam.ELEPHANT_UNIT.id -> TintPeach
-        ResponseTeam.BKSDA.id -> TintPink
-        else -> TintSage
-    }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White)
-            .border(if (selected) 2.dp else 0.dp, if (selected) ActionPink else Color.Transparent, RoundedCornerShape(22.dp))
+            .border(if (selected) 2.dp else 0.dp, if (selected) Ink else Color.Transparent, RoundedCornerShape(22.dp))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(44.dp).background(tint, CircleShape), contentAlignment = Alignment.Center) {
-            Text(t.code, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = Ink)
+        Box(Modifier.size(44.dp).background(if (selected) Ink else SurfaceMuted, CircleShape), contentAlignment = Alignment.Center) {
+            Text(t.code, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = if (selected) Color.White else Ink)
         }
         Column(Modifier.weight(1f)) {
-            Text(t.label, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp))
+            Text(t.label, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = Ink)
             if (option.distanceM != null) {
                 val place = t.locationLabel?.let { " · $it" }.orEmpty()
                 Text(
                     "${GeoMath.formatDistance(option.distanceM)} dari TKP$place",
                     style = MaterialTheme.typography.bodySmall,
-                    color = ForestGreen,
+                    color = InkMuted,
                 )
             } else {
                 Text(t.detail, style = MaterialTheme.typography.bodySmall, color = InkMuted)
             }
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text("± ${option.etaMinutes} mnt", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold))
-            Text(
-                if (option.isDynamicEta) "dari posisi tim" else "perkiraan awal",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal, fontSize = 10.sp),
-                color = if (option.isDynamicEta) ForestGreen else InkMuted,
-            )
-        }
+        Text("± ${option.etaMinutes} mnt", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = if (selected) Ink else InkMuted)
     }
 }
 
-/** Status setelah penugasan: ringkasan dan linimasa. */
+/** 15B — Status setelah penugasan: konfirmasi ringkas sesuai Figma. */
 @Composable
 private fun AssignedView(r: Report, a: Assignment, onOpenMap: () -> Unit, onInbox: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(Color.White).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
     ) {
-        Box(Modifier.fillMaxWidth().background(TintLime, RoundedCornerShape(32.dp)), contentAlignment = Alignment.Center) {
-            StatusIllustration(StatusArt.SENT, Modifier.size(170.dp, 142.dp))
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 160.dp).background(Color(0xFFE8F0E5), RoundedCornerShape(28.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            StatusIllustration(StatusArt.SENT, Modifier.size(156.dp, 130.dp))
         }
-        Text("Tim ditugaskan", style = MaterialTheme.typography.displaySmall)
-        Text(
-            "${a.team.label} menuju lokasi ${r.title.lowercase()}. Perkiraan tiba ±${a.team.etaMinutes} menit.",
-            style = MaterialTheme.typography.bodyMedium, color = InkMuted,
-        )
-        val ts = formatClock(a.assignedAtMillis)
-        Step(true, "Laporan diverifikasi", ts)
-        Step(true, "Tim ditugaskan: ${a.team.code}", ts)
-        if (a.alertResidents) Step(true, "Peringatan dikirim ke warga radius 2 km", ts)
-        Step(false, "Tim tiba di lokasi", "±${a.team.etaMinutes} mnt")
-        Step(false, "Selesai", "")
-        if (a.instructions.isNotEmpty()) {
-            Text("Instruksi: ${a.instructions.joinToString(", ")}", style = MaterialTheme.typography.bodySmall, color = InkMuted)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Tim ditugaskan", style = MaterialTheme.typography.displaySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(
+                "${a.team.label} menuju lokasi ${r.title.lowercase()}. Perkiraan tiba ±${a.team.etaMinutes} menit.",
+                style = MaterialTheme.typography.bodySmall,
+                color = InkMuted,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
-        SolidPillButton("Lihat di peta", onClick = onOpenMap)
-        androidx.compose.material3.OutlinedButton(
-            onClick = onInbox, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = CircleShape,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Outline),
-        ) { Text("Kembali ke inbox", style = MaterialTheme.typography.labelMedium, color = Ink) }
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SolidPillButton("Lihat di peta", onClick = onOpenMap)
+            androidx.compose.material3.OutlinedButton(
+                onClick = onInbox,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = CircleShape,
+                border = androidx.compose.foundation.BorderStroke(1.25.dp, Outline),
+            ) { Text("Kembali ke inbox", style = MaterialTheme.typography.labelMedium, color = Ink) }
+        }
     }
 }
 

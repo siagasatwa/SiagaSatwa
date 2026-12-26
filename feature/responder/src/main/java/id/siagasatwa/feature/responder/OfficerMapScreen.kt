@@ -125,18 +125,19 @@ fun OfficerMapScreen(
                         )
                     }
                 }
-                IconButton(
+                Pill(
+                    "Rawan",
+                    if (hotspots) ActionPink else Color.White,
+                    if (hotspots) Color.White else Ink,
+                    modifier = Modifier.shadow(6.dp, CircleShape),
                     onClick = viewModel::toggleHotspots,
-                    modifier = Modifier.size(48.dp).shadow(6.dp, CircleShape).background(if (hotspots) ActionPink else Color.White, CircleShape),
-                ) {
-                    Icon(Icons.Rounded.Layers, contentDescription = if (hotspots) "Sembunyikan area rawan" else "Tampilkan area rawan", tint = if (hotspots) Color.White else Ink)
-                }
+                )
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MapFilter.entries.forEach { f ->
                     val on = f == filter
                     val dot = when (f) {
-                        MapFilter.ALL -> null
+                        MapFilter.ALL -> Color.White
                         MapFilter.DARURAT, MapFilter.SOS -> SiagaTheme.status.darurat
                         MapFilter.WASPADA -> SiagaTheme.status.waspada
                         MapFilter.OBSERVASI -> SiagaTheme.status.observasi
@@ -144,10 +145,10 @@ fun OfficerMapScreen(
                     }
                     Pill(
                         f.label,
-                        if (on) ActionPink else Color.White,
+                        if (on) Ink else Color.White,
                         if (on) Color.White else Ink,
                         modifier = Modifier.shadow(3.dp, CircleShape),
-                        dot = if (on) Color.White else dot,
+                        dot = if (on) Color.White else if (f == MapFilter.ALL) null else dot,
                         onClick = { viewModel.setFilter(f) },
                     )
                 }

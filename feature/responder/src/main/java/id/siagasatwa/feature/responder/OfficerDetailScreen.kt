@@ -278,9 +278,9 @@ fun OfficerDetailScreen(
                     modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp).size(48.dp).shadow(4.dp, CircleShape).background(Color.White, CircleShape),
                 ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali ke inbox", tint = Ink) }
                 Text(
-                    "Buka di peta", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp), color = Color.White,
+                    "Buka di peta", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp), color = Ink,
                     modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp).shadow(4.dp, CircleShape)
-                        .clip(CircleShape).background(ForestGreen).clickable(role = Role.Button) { onOpenMap(r.id) }
+                        .clip(CircleShape).background(Color.White).clickable(role = Role.Button) { onOpenMap(r.id) }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
@@ -291,9 +291,15 @@ fun OfficerDetailScreen(
             ) {
                 when (r.status) {
                     ReportStatus.SUBMITTED, ReportStatus.RECEIVED -> {
-                        OutlineAction("Tolak", { rejecting = true }, Modifier.weight(0.8f))
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { rejecting = true },
+                            modifier = Modifier.weight(0.8f).height(48.dp),
+                            shape = CircleShape,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, SiagaTheme.status.darurat),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                        ) { Text("Tolak", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = SiagaTheme.status.darurat, maxLines = 1) }
+                        OutlineAction("Tugaskan", { onAssign(r.id) }, Modifier.weight(1f))
                         ActionButton("Verifikasi", ActionPink, Color.White, viewModel::verifyCurrent, Modifier.weight(1f))
-                        ActionButton("Tugaskan", Ink, Color.White, { onAssign(r.id) }, Modifier.weight(1f))
                     }
                     ReportStatus.VERIFIED -> {
                         OutlineAction("Tolak", { rejecting = true }, Modifier.weight(0.8f))

@@ -69,26 +69,34 @@ fun SplashScreen(onStart: (String) -> Unit, viewModel: SplashViewModel = hiltVie
         autoTarget?.let(onStart)
     }
     Box(Modifier.fillMaxSize().background(ForestGreen)) {
-        Box(Modifier.size(220.dp).offset(x = 230.dp, y = (-20).dp).background(Color(0xFF2E7044), CircleShape))
-        Box(Modifier.size(260.dp).align(Alignment.BottomStart).offset(x = (-70).dp, y = (-60).dp).background(Color(0xFF2E7044), CircleShape))
+        Box(Modifier.size(260.dp).align(Alignment.TopEnd).offset(x = 60.dp, y = (-30).dp).background(Color(0xFF2E7044), CircleShape))
+        Box(Modifier.size(260.dp).align(Alignment.BottomStart).offset(x = (-70).dp, y = (-80).dp).background(Color(0xFF2E7044), CircleShape))
+        Box(Modifier.size(220.dp).align(Alignment.BottomEnd).offset(x = 40.dp, y = (-120).dp).background(Color(0xFF2E7044), CircleShape))
         AnimalIllustration(Animal.MONKEY, Modifier.statusBarsPadding().padding(start = 8.dp, top = 12.dp).size(140.dp, 115.dp))
         AnimalIllustration(Animal.HORNBILL, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 28.dp).size(200.dp, 175.dp))
         AnimalIllustration(Animal.ELEPHANT, Modifier.align(Alignment.BottomStart).offset(x = (-20).dp, y = (-150).dp).size(220.dp, 180.dp))
         AnimalIllustration(Animal.TIGER, Modifier.align(Alignment.BottomEnd).offset(y = (-150).dp).size(190.dp, 158.dp))
 
         Column(
-            Modifier.align(Alignment.Center).padding(horizontal = 28.dp).offset(y = (-40).dp),
+            Modifier.align(Alignment.Center).padding(horizontal = 28.dp).offset(y = (-44).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("CITIZEN SCIENCE", style = MaterialTheme.typography.labelLarge, color = Color(0xFFFBE1EA), letterSpacing = 2.4.sp)
-            Text("Siaga\nSatwa", style = MaterialTheme.typography.displaySmall, fontSize = 60.sp, lineHeight = 60.sp, color = Color.White, textAlign = TextAlign.Center)
             Text(
-                "Lapor satwa liar di sekitarmu, lindungi warga dan hutan.",
-                style = MaterialTheme.typography.bodyLarge,
+                "Siaga\nSatwa",
+                style = MaterialTheme.typography.displaySmall,
+                fontSize = 60.sp,
+                lineHeight = 60.sp,
+                letterSpacing = (-1.8).sp,
                 color = Color.White,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 280.dp),
+            )
+            Text(
+                "Lapor satwa liar di sekitarmu, lindungi warga dan hutan.",
+                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.5.sp),
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 240.dp),
             )
         }
         // Tombol "Mulai" hanya tampil bila belum login; pengguna yang sudah login langsung masuk otomatis.

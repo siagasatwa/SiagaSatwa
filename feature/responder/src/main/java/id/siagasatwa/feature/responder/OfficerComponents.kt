@@ -1,21 +1,26 @@
 package id.siagasatwa.feature.responder
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import id.siagasatwa.core.ui.component.animatedTabColor
 import id.siagasatwa.core.ui.component.tabBounce
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -25,12 +30,13 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -38,6 +44,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,18 +53,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.siagasatwa.core.model.Report
 import id.siagasatwa.core.model.ReportStatus
+import id.siagasatwa.core.model.SosEvent
 import id.siagasatwa.core.ui.component.RiskBadge
 import id.siagasatwa.core.ui.component.TagChip
 import id.siagasatwa.core.ui.component.formatRelative
 import id.siagasatwa.core.ui.theme.ActionPink
 import id.siagasatwa.core.ui.theme.Divider
+import id.siagasatwa.core.ui.theme.ForestGreen
 import id.siagasatwa.core.ui.theme.Ink
 import id.siagasatwa.core.ui.theme.InkMuted
 import id.siagasatwa.core.ui.theme.InkSubtle
@@ -100,39 +111,159 @@ private fun NavItem(icon: ImageVector, label: String, active: Boolean, onClick: 
 /** Alasan menolak laporan (dipilih petugas, dikirim ke pelapor sebagai status "Tidak valid"). */
 val RejectReasons = listOf("Foto/bukti kurang jelas", "Bukan satwa liar", "Laporan ganda", "Lokasi tidak sesuai", "Lainnya")
 
+/** 14B — Bottom sheet tolak laporan sesuai Figma. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RejectDialog(report: Report, onDismiss: () -> Unit, onReject: (String) -> Unit) {
     var choice by remember { mutableStateOf(RejectReasons.first()) }
     var other by remember { mutableStateOf("") }
     val reason = if (choice == "Lainnya") other.trim() else choice
-    AlertDialog(
-        containerColor = Color.White,
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(style = MaterialTheme.typography.titleLarge, text = "Tolak laporan ${report.displayCode}?") },
-        text = {
-            Column(Modifier.selectableGroup()) {
-                Text("Pelapor akan melihat status \"Tidak valid\" beserta alasannya.", style = MaterialTheme.typography.bodySmall, color = InkMuted)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.White,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Tolak laporan ${report.displayCode}?", style = MaterialTheme.typography.titleLarge, color = Ink)
+            Text(
+                "Pelapor akan melihat status \"Tidak valid\" beserta alasan yang dipilih.",
+                style = MaterialTheme.typography.bodySmall,
+                color = InkMuted,
+            )
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 RejectReasons.forEach { r ->
+                    val on = choice == r
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 44.dp).selectable(selected = choice == r, role = Role.RadioButton) { choice = r },
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (on) SurfaceMuted else Color.Transparent)
+                            .selectable(selected = on, role = Role.RadioButton) { choice = r }
+                            .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = choice == r, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = ActionPink))
-                        Text(r, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp))
+                        RadioButton(
+                            selected = on,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = SiagaTheme.status.darurat, unselectedColor = Outline),
+                        )
+                        Text(
+                            r,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
+                            color = if (on) Ink else InkSubtle,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
                     }
                 }
                 if (choice == "Lainnya") {
                     OutlinedTextField(
-                        value = other, onValueChange = { other = it.take(120) }, modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Tulis alasan") }, singleLine = true, shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ActionPink),
+                        value = other,
+                        onValueChange = { other = it.take(120) },
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        placeholder = { Text("Tulis alasan penolakan") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = SiagaTheme.status.darurat),
                     )
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { onReject(reason) }, enabled = reason.isNotBlank()) { Text("Tolak", color = PinkDeep) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal", color = Ink) } },
-    )
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlineAction("Batal", onDismiss, Modifier.weight(1f))
+                ActionButton("Tolak laporan", SiagaTheme.status.darurat, Color.White, { onReject(reason) }, Modifier.weight(1f), enabled = reason.isNotBlank())
+            }
+        }
+    }
+}
+
+/** 12B — Bottom sheet Notifikasi Petugas sesuai Figma. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OfficerNotificationsSheet(
+    sos: List<SosEvent>,
+    reports: List<Report>,
+    onDismiss: () -> Unit,
+    onOpenSos: (String) -> Unit,
+    onOpenReport: (String) -> Unit,
+) {
+    val latestReports = reports.filter { it.isOpen }.take(4)
+    val totalCount = sos.size + latestReports.size
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.White,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Notifikasi Petugas", style = MaterialTheme.typography.titleLarge, color = Ink)
+                Text("$totalCount terbaru", style = MaterialTheme.typography.bodySmall, color = InkMuted)
+            }
+            if (totalCount == 0) {
+                Text("Belum ada notifikasi baru.", style = MaterialTheme.typography.bodyMedium, color = InkMuted, modifier = Modifier.padding(vertical = 12.dp))
+            }
+            sos.forEach { e ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color.White)
+                        .border(1.dp, Color(0xFFF2B8B0), RoundedCornerShape(18.dp))
+                        .clickable(role = Role.Button) { onDismiss(); onOpenSos(e.id) },
+                ) {
+                    Box(Modifier.width(5.dp).fillMaxHeight().background(SiagaTheme.status.darurat))
+                    Column(Modifier.weight(1f).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "SOS DARURAT",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                color = Color.White,
+                                modifier = Modifier.background(SiagaTheme.status.darurat, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                            Text(formatRelative(e.createdAtMillis), style = MaterialTheme.typography.bodySmall, color = InkMuted)
+                        }
+                        Text("${e.userName ?: "Warga"} meminta bantuan darurat", style = MaterialTheme.typography.titleSmall, color = Ink)
+                        Text("Ketuk untuk fokus ke titik SOS di peta", style = MaterialTheme.typography.bodySmall, color = InkMuted)
+                    }
+                }
+            }
+            latestReports.forEach { r ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(SurfaceMuted)
+                        .clickable(role = Role.Button) { onDismiss(); onOpenReport(r.id) }
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${r.riskLevel.label} · ${r.status.label}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = ForestGreen,
+                        )
+                        Text(formatRelative(r.occurredAtMillis), style = MaterialTheme.typography.bodySmall, color = InkMuted)
+                    }
+                    Text(r.title, style = MaterialTheme.typography.titleSmall, color = Ink)
+                    Text(
+                        r.assignment?.let { "${it.team.label} sedang menangani" } ?: "Perlu verifikasi petugas posko",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = InkMuted,
+                    )
+                }
+            }
+            OutlineAction("Tutup", onDismiss, Modifier.fillMaxWidth().padding(top = 4.dp))
+        }
+    }
 }
 
 /** Bilah "urungkan" yang hilang sendiri setelah 6 detik. */

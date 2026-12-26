@@ -165,8 +165,8 @@ private fun TeamTaskSheet(
                 Text("Instruksi: ${inst.joinToString(" · ")}", style = MaterialTheme.typography.bodySmall, color = InkMuted)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlineAction("Rute ke TKP", onRoute, Modifier.weight(1f))
                 ActionButton("Buka tugas", ActionPink, Color.White, onOpen, Modifier.weight(1f))
-                ActionButton("Rute ke TKP", ForestGreen, Color.White, onRoute, Modifier.weight(1f))
             }
         }
     }

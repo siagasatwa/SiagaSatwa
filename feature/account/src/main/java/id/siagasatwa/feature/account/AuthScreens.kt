@@ -81,7 +81,7 @@ fun LoginScreen(
         onBack = onBack,
     ) {
         LabeledField(
-            "Email", s.email, viewModel::onEmail, "nama@email.com",
+            "Email atau nomor telepon", s.email, viewModel::onEmail, "nama@email.com atau +62 812 3456 7890",
             keyboardType = KeyboardType.Email, error = s.emailError, testTag = "login_email",
         )
         LabeledField(
@@ -118,7 +118,7 @@ fun RegisterScreen(
     ) {
         LabeledField("Nama lengkap", s.name, viewModel::onName, "Masukkan nama lengkap", error = s.nameError, testTag = "register_name")
         LabeledField(
-            "Email", s.email, viewModel::onEmail, "nama@email.com",
+            "Email atau nomor telepon", s.email, viewModel::onEmail, "nama@email.com atau +62 812 3456 7890",
             keyboardType = KeyboardType.Email, error = s.emailError, testTag = "register_email",
         )
         LabeledField(
