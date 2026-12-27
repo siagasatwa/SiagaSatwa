@@ -340,7 +340,7 @@ class OfficerAccountViewModel @Inject constructor(
         runCatching {
             val pt = location.current()
             val addr = if (!pt.isDemo) addressResolver.resolve(pt.lat, pt.lng) else null
-            _gpsLabel.value = addr ?: "Braja Selebah"
+            _gpsLabel.value = addr ?: "${"%.4f".format(java.util.Locale.US, pt.lat)}, ${"%.4f".format(java.util.Locale.US, pt.lng)}"
             _gpsUpdatedAt.value = System.currentTimeMillis()
         }
     }

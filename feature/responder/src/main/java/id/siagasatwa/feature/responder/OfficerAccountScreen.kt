@@ -114,7 +114,7 @@ fun OfficerAccountScreen(onLoggedOut: () -> Unit, viewModel: OfficerAccountViewM
                 Column(Modifier.weight(1f)) {
                     Text(user?.name ?: "Petugas BKSDA", style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), color = Color.White)
                     Text(
-                        user?.domicile?.ifBlank { null } ?: "Posko Way Kambas",
+                        user?.domicile?.ifBlank { null } ?: user?.email?.ifBlank { null } ?: "Wilayah belum diisi",
                         style = MaterialTheme.typography.bodySmall,
                         color = TintSage,
                     )
@@ -143,7 +143,10 @@ fun OfficerAccountScreen(onLoggedOut: () -> Unit, viewModel: OfficerAccountViewM
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Posisi GPS petugas", style = MaterialTheme.typography.titleSmall, color = Ink)
                     Text(
-                        "${gpsLabel ?: "Mencari lokasi…"} · ${gpsUpdatedAt?.let { formatRelative(it) } ?: "baru saja"}",
+                        listOfNotNull(
+                            gpsLabel ?: "Mencari lokasi…",
+                            gpsUpdatedAt?.let { formatRelative(it) },
+                        ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = InkMuted,
                     )

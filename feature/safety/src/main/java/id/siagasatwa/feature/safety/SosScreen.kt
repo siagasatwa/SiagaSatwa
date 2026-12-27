@@ -158,13 +158,6 @@ fun SosScreen(viewModel: SosViewModel = hiltViewModel()) {
                 ) {
                     Text("PANGGIL DARURAT", style = MaterialTheme.typography.labelLarge)
                 }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Petugas terdekat: ${primaryContact?.name ?: "Petugas BKSDA"} · 1,2 km",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
-                    color = InkMuted,
-                    textAlign = TextAlign.Center,
-                )
             }
         }
 
