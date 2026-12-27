@@ -36,18 +36,18 @@ import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +78,7 @@ import id.siagasatwa.core.ui.component.RiskBadge
 import id.siagasatwa.core.ui.component.TagChip
 import id.siagasatwa.core.ui.component.formatClock
 import id.siagasatwa.core.ui.component.formatCoord
+import id.siagasatwa.core.ui.component.formatDateTime
 import id.siagasatwa.core.ui.component.formatRelative
 import id.siagasatwa.core.ui.component.toAnimal
 import id.siagasatwa.core.ui.theme.ActionPink
@@ -133,7 +134,7 @@ fun TeamTaskDetailScreen(
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         RiskBadge(r.riskLevel)
-                        Text("${formatRelative(r.occurredAtMillis)} · ${r.displayCode}", style = MaterialTheme.typography.bodySmall, color = InkMuted)
+                        Text(formatDateTime(r.occurredAtMillis), style = MaterialTheme.typography.bodySmall, color = InkMuted)
                     }
                     Text(r.title, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -273,14 +274,14 @@ fun TeamTaskDetailScreen(
                 Text(
                     "Buka di peta",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp),
-                    color = Ink,
+                    color = Color.White,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
                         .padding(12.dp)
                         .shadow(4.dp, CircleShape)
                         .clip(CircleShape)
-                        .background(Color.White)
+                        .background(ForestGreen)
                         .clickable(role = Role.Button) { onOpenMap(r.id) }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 )
@@ -417,8 +418,6 @@ internal fun ResolutionSummaryCard(r: Report, onZoomPhoto: (Any) -> Unit) {
     }
 }
 
-/** 21B — Bottom sheet Selesaikan Tugas sesuai Figma. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CompleteTaskDialog(
     reportCode: String,
@@ -441,115 +440,107 @@ private fun CompleteTaskDialog(
 
     val finalOutcome = if (choice == "Lainnya") otherOutcome.trim() else choice
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color.White,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
-        Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = Color.White,
+            tonalElevation = 6.dp,
         ) {
-            Text("Selesaikan tugas", style = MaterialTheme.typography.titleLarge, color = Ink)
-            Text("Pilih hasil penanganan di lapangan ($reportCode):", style = MaterialTheme.typography.bodySmall, color = InkMuted)
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ResolutionOutcomes.forEach { opt ->
-                    val on = choice == opt
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 46.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (on) SurfaceMuted else Color.Transparent)
-                            .selectable(selected = on, role = Role.RadioButton) { choice = opt }
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = on,
-                            onClick = null,
-                            colors = RadioButtonDefaults.colors(selectedColor = ActionPink, unselectedColor = Outline),
-                        )
-                        Text(
-                            opt,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
-                            color = Ink,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Selesaikan tugas", style = MaterialTheme.typography.titleLarge, color = Ink)
+                Text("Pilih hasil penanganan di lapangan:", style = MaterialTheme.typography.bodySmall, color = InkMuted)
+                Column(Modifier.selectableGroup()) {
+                    ResolutionOutcomes.forEach { opt ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 40.dp)
+                                .selectable(selected = choice == opt, role = Role.RadioButton) { choice = opt },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = choice == opt, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = ActionPink))
+                            Text(opt, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 6.dp))
+                        }
                     }
                 }
-            }
-            if (choice == "Lainnya") {
+                if (choice == "Lainnya") {
+                    OutlinedTextField(
+                        value = otherOutcome,
+                        onValueChange = { otherOutcome = it.take(100) },
+                        placeholder = { Text("Tulis hasil penanganan") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ActionPink),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 OutlinedTextField(
-                    value = otherOutcome,
-                    onValueChange = { otherOutcome = it.take(100) },
-                    placeholder = { Text("Tulis hasil penanganan") },
-                    singleLine = true,
+                    value = note,
+                    onValueChange = { note = it.take(300) },
+                    label = { Text("Catatan lapangan (opsional)") },
+                    placeholder = { Text("Mis. satwa diarahkan menjauh ke area kebun barat, kondisi warga aman.") },
+                    minLines = 2,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = ActionPink),
                     modifier = Modifier.fillMaxWidth(),
                 )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Catatan lapangan (opsional)", style = MaterialTheme.typography.labelMedium, color = Ink)
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it.take(300) },
-                    placeholder = { Text("Mis. satwa diarahkan menjauh ke kebun barat.", style = MaterialTheme.typography.bodySmall, color = InkMuted) },
-                    minLines = 2,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color(0xFFD6DED3), focusedBorderColor = ActionPink),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            Text("Foto bukti penanganan (opsional)", style = MaterialTheme.typography.labelMedium, color = Ink)
-            if (photoPath != null) {
-                Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(14.dp))) {
-                    AsyncImage(
-                        model = File(photoPath!!),
-                        contentDescription = "Pratinjau foto bukti",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    IconButton(
-                        onClick = { photoPath = null },
-                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(32.dp).background(Color(0xAA000000), CircleShape),
-                    ) { Icon(Icons.Rounded.Close, contentDescription = "Hapus foto", tint = Color.White, modifier = Modifier.size(16.dp)) }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(SurfaceMuted)
-                            .clickable(role = Role.Button) { runCatching { cameraLauncher.launch(null) } }
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Ink, modifier = Modifier.size(16.dp))
-                        Text(" Kamera", style = MaterialTheme.typography.labelMedium, color = Ink)
+                Text("Foto bukti penanganan (opsional)", style = MaterialTheme.typography.labelMedium, color = Ink)
+                if (photoPath != null) {
+                    Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(14.dp))) {
+                        AsyncImage(
+                            model = File(photoPath!!),
+                            contentDescription = "Pratinjau foto bukti",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        IconButton(
+                            onClick = { photoPath = null },
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(32.dp).background(Color(0xAA000000), CircleShape),
+                        ) { Icon(Icons.Rounded.Close, contentDescription = "Hapus foto", tint = Color.White, modifier = Modifier.size(16.dp)) }
                     }
-                    Row(
-                        Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(SurfaceMuted)
-                            .clickable(role = Role.Button) { runCatching { galleryLauncher.launch("image/*") } }
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = Ink, modifier = Modifier.size(16.dp))
-                        Text(" Galeri", style = MaterialTheme.typography.labelMedium, color = Ink)
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(SurfaceMuted)
+                                .clickable(role = Role.Button) { runCatching { cameraLauncher.launch(null) } }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = Ink, modifier = Modifier.size(16.dp))
+                            Text(" Kamera", style = MaterialTheme.typography.labelMedium, color = Ink)
+                        }
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(SurfaceMuted)
+                                .clickable(role = Role.Button) { runCatching { galleryLauncher.launch("image/*") } }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = Ink, modifier = Modifier.size(16.dp))
+                            Text(" Galeri", style = MaterialTheme.typography.labelMedium, color = Ink)
+                        }
                     }
                 }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlineAction("Batal", onDismiss, Modifier.weight(1f))
-                ActionButton("Selesaikan", ActionPink, Color.White, { onConfirm(finalOutcome, note, photoPath) }, Modifier.weight(1f), enabled = finalOutcome.isNotBlank())
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Batal", color = Ink) }
+                    TextButton(
+                        enabled = finalOutcome.isNotBlank(),
+                        onClick = { onConfirm(finalOutcome, note, photoPath) },
+                    ) {
+                        Text("Selesaikan", color = if (finalOutcome.isNotBlank()) ForestGreen else InkMuted, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }

@@ -4,14 +4,13 @@ import android.Manifest
 import android.app.Application
 import android.util.Log
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -114,9 +113,9 @@ class TeamRoleFlowTest {
 
     private fun lazyScrollClick(text: String, substring: Boolean = false) {
         compose.waitUntil(15_000) {
-            compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(text, substring = substring))
+        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToNode(hasText(text, substring = substring))
         compose.onAllNodesWithText(text, substring = substring).onFirst().performClick()
     }
 
@@ -148,35 +147,41 @@ class TeamRoleFlowTest {
         waitText("Akun Petugas")
         waitText("Belum ada tim respons", substring = true)
 
-        scrollClick("Tambah tim", substring = true)
+        scrollClick("Tambah tim")
         waitText("Tambah tim respons")
         type("team_name", "Damkar SBY")
         type("team_detail", "5 personel")
         type("team_email", "damkar.sby@example.com")
-        scrollClick("Pakai GPS saat ini sebagai posko")
-        click("Simpan tim")
-        waitText("damkar.sby@example.com")
+        scrollClick("Pakai lokasi GPS saat ini sebagai posko")
+        click("Simpan")
+        waitText("Akun tim: damkar.sby@example.com")
 
         // Tambah tim kedua untuk diuji hapus
-        scrollClick("Tambah tim", substring = true)
+        scrollClick("Tambah tim")
         waitText("Tambah tim respons")
         type("team_name", "Tim Patroli")
         type("team_detail", "3 personel")
-        click("Simpan tim")
+        click("Simpan")
         waitText("Tim Patroli")
 
-        // Update tim pertama (ketuk baris tim untuk buka EditTeamSheet)
-        scrollClick("Damkar SBY")
+        // Update tim pertama (ubah nama & keterangan)
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithContentDescription("Edit Damkar SBY").fetchSemanticsNodes().isNotEmpty()
+        }
+        val editBtn = compose.onAllNodesWithContentDescription("Edit Damkar SBY").onFirst()
+        runCatching { editBtn.performScrollTo() }
+        editBtn.performClick()
         waitText("Edit tim respons")
         type("edit_team_name", "Damkar Surabaya")
         type("edit_team_detail", "6 personel · evakuasi")
         click("Simpan")
         waitText("Damkar Surabaya")
+        waitText("6 personel · evakuasi")
 
-        // Delete tim kedua (ketuk baris tim → tombol Hapus → konfirmasi)
-        scrollClick("Tim Patroli")
-        waitText("Edit tim respons")
-        click("Hapus")
+        // Delete tim kedua (dengan konfirmasi)
+        val delBtn = compose.onAllNodesWithContentDescription("Hapus Tim Patroli").onFirst()
+        runCatching { delBtn.performScrollTo() }
+        delBtn.performClick()
         waitText("Hapus Tim Patroli?")
         click("Hapus")
         compose.waitUntil(15_000) {
@@ -190,7 +195,7 @@ class TeamRoleFlowTest {
         waitText("Bukti & identifikasi")
         click("Tugaskan")
         waitText("Pilih tim")
-        waitText("dari TKP", substring = true)
+        waitText("dari posisi tim")
         scrollClick("Damkar Surabaya")
         click("TUGASKAN TIM")
         waitText("Tim ditugaskan")
@@ -217,22 +222,21 @@ class TeamRoleFlowTest {
         type("register_password", "damkar2026")
         scrollClick("Register")
 
-        waitText("TIM LAPANGAN · DS")
         waitText("Damkar Surabaya")
+        waitText("Tugas baru")
         waitText("Reptil & Lain", substring = true)
 
-        // 5. Buka detail tugas lalu jalankan progres bertahap: Berangkat → Tiba → Selesai + hasil penanganan
-        click("Reptil & Lain", substring = true)
-        waitText("Instruksi Petugas Posko")
+        // 5. Progres bertahap: Berangkat → Tiba → Selesai + hasil penanganan
         click("Berangkat ke lokasi")
-        compose.waitUntil(15_000) {
-            compose.onAllNodesWithText("Tiba di lokasi", useUnmergedTree = true).fetchSemanticsNodes().size >= 2
-        }
-        compose.onAllNodesWithText("Tiba di lokasi", useUnmergedTree = true).onLast().performClick()
-        waitText("Selesai ditangani")
+        waitText("Tim menuju lokasi")
 
+        click("Tiba di lokasi")
+        waitText("Tim tiba di lokasi")
+
+        click("Selesaikan tugas")
+        waitText("Instruksi Petugas Posko")
         click("Selesai ditangani")
-        waitText("Pilih hasil penanganan di lapangan", substring = true)
+        waitText("Pilih hasil penanganan di lapangan:")
         click("Satwa dievakuasi")
         click("Selesaikan")
         waitText("Tugas selesai ditangani")
@@ -246,6 +250,13 @@ class TeamRoleFlowTest {
         waitText("Peta Tugas · DS")
         click("Akun")
         waitText("SIAGASATWA · TIM LAPANGAN")
+        click("Edit")
+        waitText("Edit akun tim")
+        type("team_account_phone", "0812 9988 7766")
+        type("team_account_domicile", "Surabaya Timur")
+        click("Simpan")
+        waitText("0812 9988 7766")
+        waitText("Surabaya Timur")
         scrollClick("Keluar dari akun")
         click("Keluar")
         waitText("Login ke akunmu")

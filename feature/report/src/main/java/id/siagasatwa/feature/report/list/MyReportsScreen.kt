@@ -1,8 +1,6 @@
 package id.siagasatwa.feature.report.list
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.lazy.itemsIndexed
-import id.siagasatwa.core.ui.component.appearIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,8 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import id.siagasatwa.core.ui.component.appearIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,7 +53,7 @@ import id.siagasatwa.core.model.SyncState
 import id.siagasatwa.core.ui.component.AnimalIllustration
 import id.siagasatwa.core.ui.component.StatusArt
 import id.siagasatwa.core.ui.component.StatusIllustration
-import id.siagasatwa.core.ui.component.formatRelative
+import id.siagasatwa.core.ui.component.formatDateTime
 import id.siagasatwa.core.ui.component.toAnimal
 import id.siagasatwa.core.ui.theme.ActionPink
 import id.siagasatwa.core.ui.theme.Divider
@@ -79,56 +78,60 @@ class MyReportsViewModel @Inject constructor(repository: ReportRepository, prefs
     }
 }
 
-private enum class ReportFilter(val label: String) {
+private enum class MyReportCategory(val label: String) {
     ALL("Semua"),
     PENDING("Menunggu verifikasi"),
     IN_PROGRESS("Diproses"),
-    DONE("Selesai"),
+    CLOSED("Selesai"),
+    REJECTED("Tidak valid"),
 }
 
-/** Laporan Saya: warga hanya melihat laporannya sendiri; laporan sekitar khusus petugas. */
+private fun Report.matches(cat: MyReportCategory): Boolean = when (cat) {
+    MyReportCategory.ALL -> true
+    MyReportCategory.PENDING -> status == ReportStatus.SUBMITTED || status == ReportStatus.RECEIVED
+    MyReportCategory.IN_PROGRESS -> status in setOf(ReportStatus.VERIFIED, ReportStatus.HANDLED, ReportStatus.EN_ROUTE, ReportStatus.ON_SITE)
+    MyReportCategory.CLOSED -> status == ReportStatus.CLOSED
+    MyReportCategory.REJECTED -> status == ReportStatus.REJECTED
+}
+
+/** Laporan Saya: warga hanya melihat laporannya sendiri; dipisahkan & bisa difilter per kategori status. */
 @Composable
 fun MyReportsScreen(onOpen: (String) -> Unit, viewModel: MyReportsViewModel = hiltViewModel()) {
     val reports by viewModel.reports.collectAsStateWithLifecycle()
-    var filter by rememberSaveable { mutableStateOf(ReportFilter.ALL) }
-    val counts = mapOf(
-        ReportFilter.ALL to reports.size,
-        ReportFilter.PENDING to reports.count { it.status == ReportStatus.SUBMITTED || it.status == ReportStatus.RECEIVED },
-        ReportFilter.IN_PROGRESS to reports.count { it.status in setOf(ReportStatus.VERIFIED, ReportStatus.HANDLED, ReportStatus.EN_ROUTE, ReportStatus.ON_SITE) },
-        ReportFilter.DONE to reports.count { it.status == ReportStatus.CLOSED || it.status == ReportStatus.REJECTED },
-    )
-    val visible = when (filter) {
-        ReportFilter.ALL -> reports
-        ReportFilter.PENDING -> reports.filter { it.status == ReportStatus.SUBMITTED || it.status == ReportStatus.RECEIVED }
-        ReportFilter.IN_PROGRESS -> reports.filter { it.status in setOf(ReportStatus.VERIFIED, ReportStatus.HANDLED, ReportStatus.EN_ROUTE, ReportStatus.ON_SITE) }
-        ReportFilter.DONE -> reports.filter { it.status == ReportStatus.CLOSED || it.status == ReportStatus.REJECTED }
+    var selectedCategory by remember { mutableStateOf(MyReportCategory.ALL) }
+    val filtered = reports.filter { it.matches(selectedCategory) }
+    val sections = remember(reports) {
+        listOf(
+            MyReportCategory.PENDING,
+            MyReportCategory.IN_PROGRESS,
+            MyReportCategory.CLOSED,
+            MyReportCategory.REJECTED,
+        ).mapNotNull { cat ->
+            val list = reports.filter { it.matches(cat) }
+            if (list.isEmpty()) null else cat to list
+        }
     }
 
     Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding()) {
-        Column(
-            Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Column(Modifier.padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column {
                 Text("Laporan Saya", style = MaterialTheme.typography.headlineMedium)
                 Text("Hanya kamu dan petugas yang bisa melihat laporan ini", style = MaterialTheme.typography.bodySmall, color = InkMuted)
             }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ReportFilter.entries.forEach { f ->
-                    val on = f == filter
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MyReportCategory.entries.forEach { cat ->
+                    val on = cat == selectedCategory
+                    val count = if (cat == MyReportCategory.ALL) reports.size else reports.count { it.matches(cat) }
                     Text(
-                        "${f.label} (${counts[f] ?: 0})",
+                        "${cat.label} ($count)",
                         style = MaterialTheme.typography.labelMedium,
                         color = if (on) Color.White else Ink,
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(if (on) ActionPink else SurfaceMuted)
-                            .clickable(role = Role.Tab) { filter = f }
-                            .heightIn(min = 38.dp)
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                            .clickable(role = Role.Tab) { selectedCategory = cat }
+                            .heightIn(min = 36.dp)
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
             }
@@ -149,21 +152,40 @@ fun MyReportsScreen(onOpen: (String) -> Unit, viewModel: MyReportsViewModel = hi
                     Text("laporanmu sudah jadi data riset konservasi. Terima kasih, relawan!", style = MaterialTheme.typography.bodySmall, color = Color.White)
                 }
             }
-            if (visible.isEmpty()) {
+            if (reports.isEmpty()) {
                 item {
                     Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         StatusIllustration(StatusArt.EMPTY, Modifier.size(220.dp, 183.dp))
-                        Text(
-                            if (reports.isEmpty()) "Belum ada laporan. Tekan tombol + untuk melapor."
-                            else "Tidak ada laporan di kategori ini.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = InkMuted,
-                        )
+                        Text("Belum ada laporan. Tekan tombol + untuk melapor.", style = MaterialTheme.typography.bodyMedium, color = InkMuted)
                     }
                 }
-            }
-            itemsIndexed(visible, key = { _, r -> r.id }) { i, r ->
-                Box(Modifier.animateItem().appearIn(i)) { ReportRow(r) { onOpen(r.id) } }
+            } else if (selectedCategory == MyReportCategory.ALL) {
+                sections.forEach { (cat, list) ->
+                    item(key = "header-${cat.name}") {
+                        Text(
+                            "${cat.label} (${list.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Ink,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                    itemsIndexed(list, key = { _, r -> r.id }) { i, r ->
+                        Box(Modifier.animateItem().appearIn(i)) { ReportRow(r) { onOpen(r.id) } }
+                    }
+                }
+            } else if (filtered.isEmpty()) {
+                item {
+                    Text(
+                        "Belum ada laporan di kategori ${selectedCategory.label.lowercase()}.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkMuted,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                }
+            } else {
+                itemsIndexed(filtered, key = { _, r -> r.id }) { i, r ->
+                    Box(Modifier.animateItem().appearIn(i)) { ReportRow(r) { onOpen(r.id) } }
+                }
             }
         }
     }
@@ -201,7 +223,7 @@ fun ReportRow(r: Report, onClick: () -> Unit) {
                 r.status == ReportStatus.CLOSED && !r.resolutionOutcome.isNullOrBlank() -> r.resolutionOutcome!!.lowercase()
                 else -> r.displayCode
             }
-            Text("${formatRelative(r.occurredAtMillis)} · $detail", style = MaterialTheme.typography.bodySmall, color = InkMuted)
+            Text("${formatDateTime(r.occurredAtMillis)} · $detail", style = MaterialTheme.typography.bodySmall, color = InkMuted)
         }
     }
 }

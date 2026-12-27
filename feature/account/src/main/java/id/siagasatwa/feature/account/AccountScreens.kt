@@ -63,6 +63,7 @@ import id.siagasatwa.core.data.repository.ReportRepository
 import id.siagasatwa.core.model.DebugInfo
 import id.siagasatwa.core.model.Report
 import id.siagasatwa.core.model.UserAccount
+import id.siagasatwa.core.ui.component.DangerPillButton
 import id.siagasatwa.core.ui.component.HeaderTint
 import id.siagasatwa.core.ui.component.InfoBox
 import id.siagasatwa.core.ui.component.LabeledField
@@ -234,13 +235,7 @@ fun AccountContent(
                     )
                 }
             }
-            item {
-                SolidPillButton(
-                    text = "Keluar dari akun",
-                    onClick = onLogout,
-                    color = SiagaTheme.status.darurat,
-                )
-            }
+            item { DangerPillButton("Keluar dari akun", onClick = onLogout, modifier = Modifier.fillMaxWidth()) }
             DebugInfo.appCheckDebugToken?.let { token -> item { AppCheckTokenCard(token) } }
         }
     }

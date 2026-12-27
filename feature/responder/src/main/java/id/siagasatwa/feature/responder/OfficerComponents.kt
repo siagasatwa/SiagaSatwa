@@ -65,6 +65,7 @@ import id.siagasatwa.core.model.ReportStatus
 import id.siagasatwa.core.model.SosEvent
 import id.siagasatwa.core.ui.component.RiskBadge
 import id.siagasatwa.core.ui.component.TagChip
+import id.siagasatwa.core.ui.component.formatDateTime
 import id.siagasatwa.core.ui.component.formatRelative
 import id.siagasatwa.core.ui.theme.ActionPink
 import id.siagasatwa.core.ui.theme.Divider
@@ -297,17 +298,22 @@ fun InboxCard(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(24.dp)).padding(14.dp),
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color.White)
+            .clickable(role = Role.Button, onClickLabel = "Buka detail", onClick = onOpen)
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             RiskBadge(r.riskLevel)
-            Text("${formatRelative(r.occurredAtMillis).removeSuffix(" lalu")} · ${r.displayCode}", style = MaterialTheme.typography.bodySmall, color = InkMuted)
+            Text("${formatDateTime(r.occurredAtMillis)} · ${r.displayCode}", style = MaterialTheme.typography.bodySmall, color = InkMuted)
         }
         Text(
             "${r.title} — ${r.eventType.label.lowercase()} ›",
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Buka detail", onClick = onOpen).padding(vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
         )
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
@@ -320,7 +326,7 @@ fun InboxCard(
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             r.topSpecies?.let {
-                val label = if (it.isManual) "Manual: ${it.species}" else "Saran AI: ${it.species} ${(it.confidence * 100).roundToInt()}%"
+                val label = if (it.isManual) it.species else "${it.species} · ${(it.confidence * 100).roundToInt()}%"
                 TagChip(label, TintLime, SiagaTheme.status.observasiText)
             }
             TagChip(

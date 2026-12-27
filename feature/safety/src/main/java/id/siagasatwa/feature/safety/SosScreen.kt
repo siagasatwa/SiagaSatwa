@@ -1,14 +1,17 @@
 package id.siagasatwa.feature.safety
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -36,11 +39,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,7 +72,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import id.siagasatwa.core.data.domain.Regions
+import id.siagasatwa.core.data.repository.NearestOfficer
+import id.siagasatwa.core.data.repository.OfficerRepository
 import id.siagasatwa.core.data.repository.SosRepository
+import id.siagasatwa.core.location.GeoMath
 import id.siagasatwa.core.location.LocationProvider
 import id.siagasatwa.core.model.GeoPoint
 import id.siagasatwa.core.ui.component.StatusArt
@@ -95,10 +105,31 @@ sealed interface SosPhase {
 class SosViewModel @Inject constructor(
     private val sos: SosRepository,
     private val location: LocationProvider,
+    private val officerRepository: OfficerRepository,
 ) : ViewModel() {
     private val _phase = MutableStateFlow<SosPhase>(SosPhase.Idle)
     val phase = _phase.asStateFlow()
+
+    private val _nearestOfficer = MutableStateFlow<NearestOfficer?>(null)
+    val nearestOfficer = _nearestOfficer.asStateFlow()
+
+    private val _searchingOfficer = MutableStateFlow(false)
+    val searchingOfficer = _searchingOfficer.asStateFlow()
+
     private var job: Job? = null
+
+    init {
+        refreshNearestOfficer()
+    }
+
+    fun refreshNearestOfficer(onResult: ((NearestOfficer?) -> Unit)? = null) = viewModelScope.launch {
+        _searchingOfficer.value = true
+        val point = runCatching { location.current() }.getOrNull()
+        val nearest = officerRepository.findNearestCallableOfficer(point)
+        _nearestOfficer.value = nearest
+        _searchingOfficer.value = false
+        onResult?.invoke(nearest)
+    }
 
     fun startCountdown() {
         if (_phase.value != SosPhase.Idle) return
@@ -123,7 +154,23 @@ class SosViewModel @Inject constructor(
 @Composable
 fun SosScreen(viewModel: SosViewModel = hiltViewModel()) {
     val phase by viewModel.phase.collectAsStateWithLifecycle()
+    val nearestOfficer by viewModel.nearestOfficer.collectAsStateWithLifecycle()
+    val searchingOfficer by viewModel.searchingOfficer.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showNoNumberDialog by remember { mutableStateOf(false) }
+
+    // Getar berulang tiap detik selama hitung mundur 10 detik, lalu getar konfirmasi saat terkirim.
+    LaunchedEffect(phase) {
+        when (phase) {
+            is SosPhase.Countdown -> vibrateOnce(context, 420L)
+            is SosPhase.Sent -> vibratePattern(context, longArrayOf(0, 260, 120, 420))
+            else -> Unit
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { cancelVibration(context) }
+    }
+
     Box(Modifier.fillMaxSize().background(Color.White)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp)) {
@@ -131,54 +178,106 @@ fun SosScreen(viewModel: SosViewModel = hiltViewModel()) {
                 Text("Terancam satwa? Tahan tombol SOS untuk mengirim lokasimu.", style = MaterialTheme.typography.bodySmall, color = InkMuted)
             }
             HorizontalDivider(color = Divider)
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+            Box(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
             ) {
-                HoldToSosButton(onTriggered = viewModel::startCountdown)
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Lokasi terkirim ke petugas dan kontak daruratmu.\nAda 10 detik untuk membatalkan.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = InkMuted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(28.dp))
-                val primaryContact = Regions.DEMO.contacts.firstOrNull { it.phone != null }
-                Button(
-                    onClick = {
-                        val number = primaryContact?.phone ?: "112"
-                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
-                    },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = SiagaTheme.status.darurat, contentColor = Color.White),
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 22.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    Text("PANGGIL DARURAT", style = MaterialTheme.typography.labelLarge)
+                    HoldToSosButton(
+                        onTriggered = viewModel::startCountdown,
+                        onHoldPulse = { vibrateOnce(context, 45L) },
+                    )
+                    Text(
+                        "Lokasi terkirim ke petugas dan kontak daruratmu.\nAda 10 detik untuk membatalkan.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = InkMuted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = {
+                            val readyPhone = nearestOfficer?.officer?.callablePhone
+                            if (readyPhone != null) {
+                                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$readyPhone"))) }
+                            } else {
+                                viewModel.refreshNearestOfficer { found ->
+                                    val phone = found?.officer?.callablePhone
+                                    if (phone != null) {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))) }
+                                    } else {
+                                        showNoNumberDialog = true
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !searchingOfficer,
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SiagaTheme.status.darurat,
+                            contentColor = Color.White,
+                        ),
+                    ) {
+                        Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("  PANGGIL DARURAT", style = MaterialTheme.typography.labelLarge)
+                    }
+                    nearestOfficer?.let { found ->
+                        val o = found.officer
+                        val dist = found.distanceM?.let { " · ${GeoMath.formatDistance(it)}" }.orEmpty()
+                        Text(
+                            "Petugas terdekat: ${o.name}$dist",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
+                            color = InkMuted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Petugas terdekat: ${primaryContact?.name ?: "Petugas BKSDA"} · 1,2 km",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
-                    color = InkMuted,
-                    textAlign = TextAlign.Center,
-                )
             }
         }
 
         when (val p = phase) {
-            is SosPhase.Countdown -> CountdownOverlay(p.secondsLeft, onCancel = viewModel::cancel)
+            is SosPhase.Countdown -> CountdownOverlay(p.secondsLeft, onCancel = { cancelVibration(context); viewModel.cancel() })
             SosPhase.Sending -> CountdownOverlay(0, onCancel = {})
-            is SosPhase.Sent -> SentOverlay(p, onClose = viewModel::cancel)
+            is SosPhase.Sent -> SentOverlay(p, onClose = { cancelVibration(context); viewModel.cancel() })
             SosPhase.Idle -> Unit
         }
+    }
+
+    if (showNoNumberDialog) {
+        AlertDialog(
+            containerColor = Color.White,
+            onDismissRequest = { showNoNumberDialog = false },
+            title = { Text("Nomor petugas belum tersedia", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    "Belum ada petugas terdekat yang mengisi nomor telepon di profilnya. Gunakan tombol tahan SOS 3 detik untuk mengirim lokasimu langsung ke posko petugas.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkMuted,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showNoNumberDialog = false }) {
+                    Text("Tutup", color = SiagaTheme.status.daruratText, fontWeight = FontWeight.Bold)
+                }
+            },
+        )
     }
 }
 
 @Composable
-private fun HoldToSosButton(onTriggered: () -> Unit, modifier: Modifier = Modifier) {
+private fun HoldToSosButton(
+    onTriggered: () -> Unit,
+    onHoldPulse: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val red = SiagaTheme.status.darurat
@@ -193,12 +292,20 @@ private fun HoldToSosButton(onTriggered: () -> Unit, modifier: Modifier = Modifi
                 }
                 .pointerInput(Unit) {
                     detectTapGestures(onPress = {
+                        val pulseJob = scope.launch {
+                            repeat(10) {
+                                onHoldPulse()
+                                delay(300)
+                            }
+                        }
                         val anim = scope.launch {
                             progress.snapTo(0f)
                             progress.animateTo(1f, tween(3_000, easing = LinearEasing))
+                            pulseJob.cancel()
                             onTriggered()
                         }
                         tryAwaitRelease()
+                        pulseJob.cancel()
                         if (progress.value < 1f) anim.cancel()
                         scope.launch { progress.snapTo(0f) }
                     })
@@ -284,4 +391,43 @@ private fun SentOverlay(p: SosPhase.Sent, onClose: () -> Unit) {
         )
         OutlinedButton(onClick = onClose, shape = CircleShape, modifier = Modifier.height(54.dp)) { Text("Tutup") }
     }
+}
+
+private fun vibratorOf(context: Context): Vibrator? = runCatching {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    }
+}.getOrNull()
+
+private fun vibrateOnce(context: Context, durationMs: Long) {
+    runCatching {
+        val v = vibratorOf(context) ?: return
+        if (!v.hasVibrator()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            v.vibrate(VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            v.vibrate(durationMs)
+        }
+    }
+}
+
+private fun vibratePattern(context: Context, timings: LongArray) {
+    runCatching {
+        val v = vibratorOf(context) ?: return
+        if (!v.hasVibrator()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            v.vibrate(VibrationEffect.createWaveform(timings, -1))
+        } else {
+            @Suppress("DEPRECATION")
+            v.vibrate(timings, -1)
+        }
+    }
+}
+
+private fun cancelVibration(context: Context) {
+    runCatching { vibratorOf(context)?.cancel() }
 }
