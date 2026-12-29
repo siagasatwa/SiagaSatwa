@@ -1,10 +1,14 @@
 package id.siagasatwa.feature.account
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,8 +55,10 @@ import id.siagasatwa.core.ui.component.Animal
 import id.siagasatwa.core.ui.component.AnimalIllustration
 import id.siagasatwa.core.ui.component.GoogleButton
 import id.siagasatwa.core.ui.component.HeaderTint
+import id.siagasatwa.core.ui.component.InfoBox
 import id.siagasatwa.core.ui.component.LabeledField
 import id.siagasatwa.core.ui.component.OrDivider
+import id.siagasatwa.core.ui.component.PhoneButton
 import id.siagasatwa.core.ui.component.SolidPillButton
 import id.siagasatwa.core.ui.theme.ForestGreen
 import id.siagasatwa.core.ui.theme.Ink
@@ -80,20 +86,32 @@ fun LoginScreen(
         subtitle = "Pantau laporanmu dan bantu lindungi\nwarga serta satwa di sekitarmu.",
         onBack = onBack,
     ) {
-        LabeledField(
-            "Email atau nomor telepon", s.email, viewModel::onEmail, "nama@email.com atau +62 812 3456 7890",
-            keyboardType = KeyboardType.Email, error = s.emailError, testTag = "login_email",
-        )
-        LabeledField(
-            "Kata sandi", s.password, viewModel::onPassword, "Masukkan kata sandi",
-            password = true, imeAction = ImeAction.Done, onIme = { focus.clearFocus(); viewModel.login() },
-            error = s.passwordError, testTag = "login_password",
-        )
-        Message(s.message)
-        SolidPillButton("Login", onClick = { focus.clearFocus(); viewModel.login() }, loading = s.busy, modifier = Modifier.padding(top = 10.dp))
-        OrDivider()
-        GoogleButton("Login dengan Google", onClick = google, enabled = !s.busy)
-        SwitchLink("Belum punya akun?", "Register", onRegister)
+        if (s.phoneMode) {
+            PhoneOtpForm(
+                state = s,
+                showName = false,
+                actionLabel = "Verifikasi & Masuk",
+                viewModel = viewModel,
+                onSwitchToEmail = viewModel::closePhoneMode,
+            )
+            SwitchLink("Belum punya akun?", "Register", onRegister)
+        } else {
+            LabeledField(
+                "Email", s.email, viewModel::onEmail, "nama@email.com",
+                keyboardType = KeyboardType.Email, error = s.emailError, testTag = "login_email",
+            )
+            LabeledField(
+                "Kata sandi", s.password, viewModel::onPassword, "Masukkan kata sandi",
+                password = true, imeAction = ImeAction.Done, onIme = { focus.clearFocus(); viewModel.login() },
+                error = s.passwordError, testTag = "login_password",
+            )
+            Message(s.message)
+            SolidPillButton("Login", onClick = { focus.clearFocus(); viewModel.login() }, loading = s.busy, modifier = Modifier.padding(top = 10.dp))
+            OrDivider()
+            PhoneButton("Login dengan Nomor HP", onClick = viewModel::openPhoneMode, enabled = !s.busy)
+            GoogleButton("Login dengan Google", onClick = google, enabled = !s.busy)
+            SwitchLink("Belum punya akun?", "Register", onRegister)
+        }
     }
 }
 
@@ -116,22 +134,113 @@ fun RegisterScreen(
         subtitle = "Satu akun untuk melapor dan memantau\npenanganan satwa di sekitarmu.",
         onBack = onBack,
     ) {
-        LabeledField("Nama lengkap", s.name, viewModel::onName, "Masukkan nama lengkap", error = s.nameError, testTag = "register_name")
-        LabeledField(
-            "Email atau nomor telepon", s.email, viewModel::onEmail, "nama@email.com atau +62 812 3456 7890",
-            keyboardType = KeyboardType.Email, error = s.emailError, testTag = "register_email",
-        )
-        LabeledField(
-            "Kata sandi", s.password, viewModel::onPassword, "Buat kata sandi",
-            password = true, imeAction = ImeAction.Done, onIme = { focus.clearFocus(); viewModel.register() },
-            error = s.passwordError, helper = "Minimal 8 karakter, gunakan huruf dan angka.", testTag = "register_password",
-        )
-        Message(s.message)
-        SolidPillButton("Register", onClick = { focus.clearFocus(); viewModel.register() }, loading = s.busy, modifier = Modifier.padding(top = 4.dp))
-        OrDivider()
-        GoogleButton("Register dengan Google", onClick = google, enabled = !s.busy)
-        SwitchLink("Sudah punya akun?", "Login", onLogin)
+        if (s.phoneMode) {
+            PhoneOtpForm(
+                state = s,
+                showName = true,
+                actionLabel = "Verifikasi & Daftar",
+                viewModel = viewModel,
+                onSwitchToEmail = viewModel::closePhoneMode,
+            )
+            SwitchLink("Sudah punya akun?", "Login", onLogin)
+        } else {
+            LabeledField("Nama lengkap", s.name, viewModel::onName, "Masukkan nama lengkap", error = s.nameError, testTag = "register_name")
+            LabeledField(
+                "Email", s.email, viewModel::onEmail, "nama@email.com",
+                keyboardType = KeyboardType.Email, error = s.emailError, testTag = "register_email",
+            )
+            LabeledField(
+                "Kata sandi", s.password, viewModel::onPassword, "Buat kata sandi",
+                password = true, imeAction = ImeAction.Done, onIme = { focus.clearFocus(); viewModel.register() },
+                error = s.passwordError, helper = "Minimal 8 karakter, gunakan huruf dan angka.", testTag = "register_password",
+            )
+            Message(s.message)
+            SolidPillButton("Register", onClick = { focus.clearFocus(); viewModel.register() }, loading = s.busy, modifier = Modifier.padding(top = 4.dp))
+            OrDivider()
+            PhoneButton("Register dengan Nomor HP", onClick = viewModel::openPhoneMode, enabled = !s.busy)
+            GoogleButton("Register dengan Google", onClick = google, enabled = !s.busy)
+            SwitchLink("Sudah punya akun?", "Login", onLogin)
+        }
     }
+}
+
+@Composable
+private fun PhoneOtpForm(
+    state: AuthFormState,
+    showName: Boolean,
+    actionLabel: String,
+    viewModel: AuthViewModel,
+    onSwitchToEmail: () -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    val activity = LocalContext.current.findActivity()
+    if (!state.otpSent) {
+        if (showName) {
+            LabeledField("Nama lengkap", state.name, viewModel::onName, "Masukkan nama lengkap", error = state.nameError, testTag = "phone_name")
+        }
+        LabeledField(
+            "Nomor HP", state.phone, viewModel::onPhone, "0812 3456 7890",
+            keyboardType = KeyboardType.Phone,
+            imeAction = ImeAction.Done,
+            onIme = { focus.clearFocus(); viewModel.sendPhoneOtp(activity, requireName = showName) },
+            error = state.phoneError,
+            helper = "Kami akan mengirim kode OTP 6 digit lewat SMS.",
+            testTag = "login_phone",
+        )
+        Message(state.message)
+        SolidPillButton(
+            "Kirim Kode OTP",
+            onClick = { focus.clearFocus(); viewModel.sendPhoneOtp(activity, requireName = showName) },
+            loading = state.busy,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    } else {
+        InfoBox("Kode OTP telah dikirim lewat SMS ke ${state.normalizedPhone ?: state.phone}.")
+        LabeledField(
+            "Kode OTP", state.otpCode, viewModel::onOtpCode, "Masukkan 6 digit kode",
+            keyboardType = KeyboardType.Number,
+            imeAction = ImeAction.Done,
+            onIme = { focus.clearFocus(); viewModel.verifyPhoneOtp() },
+            error = state.otpError,
+            testTag = "login_otp",
+        )
+        Message(state.message)
+        SolidPillButton(
+            actionLabel,
+            onClick = { focus.clearFocus(); viewModel.verifyPhoneOtp() },
+            loading = state.busy,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Ganti nomor HP",
+                style = MaterialTheme.typography.labelMedium,
+                color = InkMuted,
+                modifier = Modifier.clickable(enabled = !state.busy, role = Role.Button, onClick = viewModel::changePhoneNumber).padding(vertical = 8.dp),
+            )
+            val canResend = state.resendSeconds == 0 && !state.busy
+            Text(
+                if (state.resendSeconds > 0) "Kirim ulang (${state.resendSeconds} dtk)" else "Kirim ulang OTP",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (canResend) PinkDeep else InkMuted,
+                modifier = Modifier.clickable(enabled = canResend, role = Role.Button) {
+                    viewModel.sendPhoneOtp(activity, resend = true, requireName = showName)
+                }.padding(vertical = 8.dp),
+            )
+        }
+    }
+    OrDivider()
+    SwitchLink("Ingin memakai email?", "Kembali ke email", onSwitchToEmail)
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

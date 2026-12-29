@@ -1,14 +1,21 @@
 package id.siagasatwa.core.data.auth
 
+import android.app.Activity
 import android.content.Context
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseException
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthMissingActivityForRecaptchaException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.PhoneAuthCredential
+import com.google.firebase.auth.PhoneAuthOptions
+import com.google.firebase.auth.PhoneAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -33,14 +40,24 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
 
 sealed interface AuthResult {
     data class Success(val user: UserAccount) : AuthResult
     data class Error(val message: String) : AuthResult
+}
+
+/** Hasil pengiriman kode OTP SMS untuk login dengan nomor HP. */
+sealed interface PhoneOtpStartResult {
+    data class CodeSent(val verificationId: String, val normalizedPhone: String) : PhoneOtpStartResult
+    data class SignedIn(val user: UserAccount) : PhoneOtpStartResult
+    data class Error(val message: String) : PhoneOtpStartResult
 }
 
 interface AuthRepository {
@@ -51,6 +68,10 @@ interface AuthRepository {
     suspend fun register(name: String, email: String, password: String): AuthResult
     suspend fun login(email: String, password: String): AuthResult
     suspend fun loginWithGoogle(idToken: String): AuthResult
+    /** Kirim kode OTP SMS ke [phone]. [activity] dipakai Firebase untuk reCAPTCHA/Play Integrity. */
+    suspend fun startPhoneOtp(phone: String, activity: Activity?, resend: Boolean = false): PhoneOtpStartResult
+    /** Verifikasi kode OTP 6 digit SMS dan selesaikan login nomor HP. */
+    suspend fun verifyPhoneOtp(verificationId: String, code: String, phone: String, fallbackName: String? = null): AuthResult
     suspend fun updateProfile(name: String, email: String, phone: String, domicile: String): AuthResult
     /** Mengaktifkan peran Petugas dengan kode akses dari BKSDA. */
     suspend fun claimOfficer(code: String): AuthResult
@@ -71,6 +92,8 @@ class DefaultAuthRepository @Inject constructor(
 
     private val firebase: FirebaseAuth? =
         if (FirebaseApp.getApps(context).isNotEmpty()) FirebaseAuth.getInstance() else null
+
+    private var phoneResendToken: PhoneAuthProvider.ForceResendingToken? = null
 
     override val isFirebase: Boolean get() = firebase != null
 
@@ -148,17 +171,134 @@ class DefaultAuthRepository @Inject constructor(
         }
     }
 
+    override suspend fun startPhoneOtp(phone: String, activity: Activity?, resend: Boolean): PhoneOtpStartResult {
+        AuthValidation.phoneRequired(phone)?.let { return PhoneOtpStartResult.Error(it) }
+        val normalized = AuthValidation.normalizePhone(phone)
+        val fb = firebase ?: return PhoneOtpStartResult.Error(PHONE_NEEDS_FIREBASE)
+        if (activity == null) {
+            return PhoneOtpStartResult.Error("Gagal membuka verifikasi nomor HP. Coba lagi.")
+        }
+        val outcome = suspendCancellableCoroutine<PhoneVerifyCallbackOutcome> { cont ->
+            val callbacks = object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+                override fun onVerificationCompleted(credential: PhoneAuthCredential) {
+                    if (cont.isActive) cont.resume(PhoneVerifyCallbackOutcome.Instant(credential))
+                }
+
+                override fun onVerificationFailed(e: FirebaseException) {
+                    if (cont.isActive) cont.resume(PhoneVerifyCallbackOutcome.Failed(mapPhoneAuthError(e)))
+                }
+
+                override fun onCodeSent(verificationId: String, token: PhoneAuthProvider.ForceResendingToken) {
+                    phoneResendToken = token
+                    if (cont.isActive) cont.resume(PhoneVerifyCallbackOutcome.CodeSent(verificationId))
+                }
+            }
+            val optionsBuilder = PhoneAuthOptions.newBuilder(fb)
+                .setPhoneNumber(normalized)
+                .setTimeout(60L, TimeUnit.SECONDS)
+                .setActivity(activity)
+                .setCallbacks(callbacks)
+            if (resend) {
+                phoneResendToken?.let { optionsBuilder.setForceResendingToken(it) }
+            }
+            PhoneAuthProvider.verifyPhoneNumber(optionsBuilder.build())
+        }
+        return when (outcome) {
+            is PhoneVerifyCallbackOutcome.CodeSent -> PhoneOtpStartResult.CodeSent(outcome.verificationId, normalized)
+            is PhoneVerifyCallbackOutcome.Failed -> PhoneOtpStartResult.Error(outcome.message)
+            is PhoneVerifyCallbackOutcome.Instant -> {
+                when (val authRes = signInWithPhoneCredential(fb, outcome.credential, normalized, fallbackName = null)) {
+                    is AuthResult.Success -> PhoneOtpStartResult.SignedIn(authRes.user)
+                    is AuthResult.Error -> PhoneOtpStartResult.Error(authRes.message)
+                }
+            }
+        }
+    }
+
+    override suspend fun verifyPhoneOtp(
+        verificationId: String,
+        code: String,
+        phone: String,
+        fallbackName: String?,
+    ): AuthResult {
+        AuthValidation.otp(code)?.let { return AuthResult.Error(it) }
+        val normalized = AuthValidation.normalizePhone(phone)
+        val fb = firebase ?: return AuthResult.Error(PHONE_NEEDS_FIREBASE)
+        val credential = PhoneAuthProvider.getCredential(verificationId, code.trim())
+        return signInWithPhoneCredential(fb, credential, normalized, fallbackName)
+    }
+
+    private suspend fun signInWithPhoneCredential(
+        fb: FirebaseAuth,
+        credential: PhoneAuthCredential,
+        normalizedPhone: String,
+        fallbackName: String?,
+    ): AuthResult = try {
+        val user = fb.signInWithCredential(credential).await().user ?: error("Login nomor HP gagal")
+        val cleanName = fallbackName?.trim()?.takeIf { it.isNotBlank() }
+        if (cleanName != null && user.displayName.isNullOrBlank()) {
+            runCatching {
+                user.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(cleanName).build()).await()
+            }
+        }
+        val effectivePhone = user.phoneNumber?.takeIf { it.isNotBlank() } ?: normalizedPhone
+        val effectiveName = cleanName ?: user.displayName?.takeIf { it.isNotBlank() } ?: "Warga"
+        AuthResult.Success(
+            saveFirebaseUser(user, effectiveName, phone = effectivePhone, domicile = null, provider = AuthProvider.PHONE, writeProfile = false),
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: FirebaseAuthInvalidCredentialsException) {
+        AuthResult.Error("Kode OTP salah atau sudah kedaluwarsa.")
+    } catch (e: FirebaseException) {
+        AuthResult.Error(mapPhoneAuthError(e))
+    } catch (e: Exception) {
+        AuthResult.Error(e.message?.takeIf { it.isNotBlank() } ?: "Gagal memverifikasi kode OTP.")
+    }
+
+    private fun mapPhoneAuthError(e: FirebaseException): String = when (e) {
+        is FirebaseTooManyRequestsException -> "Terlalu banyak permintaan OTP. Tunggu beberapa saat lalu coba lagi."
+        is FirebaseAuthMissingActivityForRecaptchaException -> "Verifikasi keamanan tidak dapat dibuka. Coba ulangi."
+        is FirebaseAuthInvalidCredentialsException -> "Format nomor HP tidak valid. Gunakan awalan 08 atau +62."
+        else -> {
+            val raw = e.message.orEmpty()
+            when {
+                raw.contains("BILLING_NOT_ENABLED", ignoreCase = true) ->
+                    "SMS OTP Firebase memerlukan paket Blaze (atau gunakan nomor uji di Firebase Console)."
+                raw.contains("TOO_SHORT", ignoreCase = true) || raw.contains("INVALID_PHONE_NUMBER", ignoreCase = true) ->
+                    "Nomor HP tidak valid. Pastikan jumlah digit benar."
+                else -> raw.takeIf { it.isNotBlank() } ?: "Gagal mengirim kode OTP. Periksa koneksi lalu coba lagi."
+            }
+        }
+    }
+
+    private sealed interface PhoneVerifyCallbackOutcome {
+        data class CodeSent(val verificationId: String) : PhoneVerifyCallbackOutcome
+        data class Instant(val credential: PhoneAuthCredential) : PhoneVerifyCallbackOutcome
+        data class Failed(val message: String) : PhoneVerifyCallbackOutcome
+    }
+
     override suspend fun updateProfile(name: String, email: String, phone: String, domicile: String): AuthResult {
         val current = currentEntity() ?: return AuthResult.Error("Sesi berakhir. Silakan login lagi.")
         AuthValidation.name(name)?.let { return AuthResult.Error(it) }
-        AuthValidation.email(email)?.let { return AuthResult.Error(it) }
+        val isPhoneAccount = current.provider == AuthProvider.PHONE
+        val emailTrimmed = email.trim()
+        if (!isPhoneAccount || emailTrimmed.isNotEmpty()) {
+            AuthValidation.email(emailTrimmed)?.let { return AuthResult.Error(it) }
+        }
         AuthValidation.phone(phone)?.let { return AuthResult.Error(it) }
         if (domicile.length > 80) return AuthResult.Error("Domisili maksimal 80 karakter.")
-        val mail = AuthValidation.normalizeEmail(email)
+        val mail = if (emailTrimmed.isEmpty() && isPhoneAccount) {
+            current.email
+        } else {
+            AuthValidation.normalizeEmail(emailTrimmed)
+        }
         if (mail != current.email) {
             val other = users.findByEmail(mail)
             if (other != null && other.id != current.id) return AuthResult.Error("Email sudah dipakai akun lain.")
         }
+        val emailChanged = mail != current.email && !mail.endsWith(UserAccount.PHONE_EMAIL_SUFFIX)
+        val firestoreEmail = if (mail.endsWith(UserAccount.PHONE_EMAIL_SUFFIX)) "" else current.email.takeUnless { it.endsWith(UserAccount.PHONE_EMAIL_SUFFIX) }.orEmpty()
         val updated = current.copy(name = name.trim(), email = mail, phone = phone.trim(), domicile = domicile.trim())
         val fb = firebase
         if (fb != null) {
@@ -166,11 +306,11 @@ class DefaultAuthRepository @Inject constructor(
                 val user = fb.currentUser ?: error("Sesi berakhir. Silakan login lagi.")
                 user.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(updated.name).build()).await()
                 // Ganti email butuh konfirmasi lewat tautan; email lama tetap aktif sampai dikonfirmasi.
-                if (mail != current.email) user.verifyBeforeUpdateEmail(mail).await()
+                if (emailChanged) user.verifyBeforeUpdateEmail(mail).await()
                 val db = FirebaseFirestore.getInstance()
                 val profileFields = mapOf(
                     "name" to updated.name,
-                    "email" to current.email,
+                    "email" to firestoreEmail,
                     "phone" to updated.phone,
                     "domicile" to updated.domicile,
                     "updatedAt" to FieldValue.serverTimestamp(),
@@ -186,7 +326,7 @@ class DefaultAuthRepository @Inject constructor(
                 users.upsert(stored)
                 stored.toModel()
             }
-            return if (result is AuthResult.Success && mail != current.email) {
+            return if (result is AuthResult.Success && emailChanged) {
                 AuthResult.Error("Profil disimpan. Cek $mail untuk mengonfirmasi email baru.")
             } else result
         }
@@ -350,8 +490,11 @@ class DefaultAuthRepository @Inject constructor(
         val officerDoc = if (officer) {
             runCatching { db.collection("officers").document(user.uid).get().await() }.getOrNull()
         } else null
-        val email = user.email ?: users.get(user.uid)?.email ?: ""
-        val matchedTeam = if (!officer && email.isNotBlank()) teamRepository.findTeamByEmail(email) else null
+        val email = user.email?.takeIf { it.isNotBlank() }
+            ?: users.get(user.uid)?.email?.takeIf { it.isNotBlank() }
+            ?: "${user.uid}${UserAccount.PHONE_EMAIL_SUFFIX}"
+        val realEmail = email.takeUnless { it.endsWith(UserAccount.PHONE_EMAIL_SUFFIX) }.orEmpty()
+        val matchedTeam = if (!officer && realEmail.isNotBlank()) teamRepository.findTeamByEmail(realEmail) else null
         val existing = users.get(user.uid)
         val entity = UserEntity(
             id = user.uid,
@@ -387,7 +530,7 @@ class DefaultAuthRepository @Inject constructor(
         users.upsert(entity)
         val baseProfile = mapOf(
             "name" to entity.name,
-            "email" to entity.email,
+            "email" to realEmail,
             "phone" to entity.phone,
             "domicile" to entity.domicile,
             "updatedAt" to FieldValue.serverTimestamp(),
@@ -434,5 +577,7 @@ class DefaultAuthRepository @Inject constructor(
         private const val TEAM_PROVISIONER_APP = "siaga-team-provisioner"
         const val GOOGLE_NEEDS_FIREBASE =
             "Login Google aktif setelah Firebase dipasang (app/google-services.json). Untuk sekarang pakai email."
+        const val PHONE_NEEDS_FIREBASE =
+            "Login nomor HP (OTP) aktif setelah Firebase dipasang (app/google-services.json). Untuk sekarang pakai email."
     }
 }

@@ -2,7 +2,7 @@ package id.siagasatwa.core.model
 
 import kotlinx.serialization.Serializable
 
-enum class AuthProvider { EMAIL, GOOGLE }
+enum class AuthProvider { EMAIL, GOOGLE, PHONE }
 
 /** Akun yang sedang masuk. PETUGAS membuka posko; TIM membuka ruang kerja Tim Lapangan. */
 data class UserAccount(
@@ -19,10 +19,18 @@ data class UserAccount(
 ) {
     val isOfficer: Boolean get() = role == UserRole.PETUGAS
     val isTeam: Boolean get() = role == UserRole.TIM
+    /** Email asli untuk tampilan; akun nomor HP menyimpan email sintetis `@phone.local` di database lokal. */
+    val displayEmail: String get() = if (email.endsWith(PHONE_EMAIL_SUFFIX)) "" else email
+    /** Identitas utama untuk ditampilkan (email jika ada, selain itu nomor HP). */
+    val displayIdentity: String get() = displayEmail.ifBlank { phone }
     val firstName: String get() = name.trim().substringBefore(' ').ifBlank { "warga" }
     val initials: String
         get() = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
             .joinToString("") { it.first().uppercase() }.ifBlank { "SS" }
+
+    companion object {
+        const val PHONE_EMAIL_SUFFIX = "@phone.local"
+    }
 }
 
 /** Tim respons yang bisa ditugaskan petugas (F13): 3 tim bawaan + tim tambahan petugas. */

@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
@@ -160,6 +161,23 @@ fun GoogleButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
         colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Ink),
     ) {
         Image(painterResource(R.drawable.ic_google), contentDescription = null, modifier = Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
+    }
+}
+
+@Composable
+fun PhoneButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val interaction = remember { MutableInteractionSource() }
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.fillMaxWidth().height(52.dp).pressScale(interaction),
+        interactionSource = interaction,
+        shape = CircleShape,
+        border = BorderStroke(1.dp, FieldBorder),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Ink),
+    ) {
+        Icon(Icons.Rounded.Phone, contentDescription = null, tint = id.siagasatwa.core.ui.theme.ForestGreen, modifier = Modifier.size(20.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
     }
 }

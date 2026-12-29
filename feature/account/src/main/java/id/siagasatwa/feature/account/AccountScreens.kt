@@ -60,6 +60,7 @@ import id.siagasatwa.core.data.auth.AuthResult
 import id.siagasatwa.core.data.auth.AuthValidation
 import id.siagasatwa.core.data.local.UserPreferences
 import id.siagasatwa.core.data.repository.ReportRepository
+import id.siagasatwa.core.model.AuthProvider
 import id.siagasatwa.core.model.DebugInfo
 import id.siagasatwa.core.model.Report
 import id.siagasatwa.core.model.UserAccount
@@ -183,7 +184,9 @@ fun AccountContent(
                 Box(Modifier.fillMaxWidth().background(HeaderTint, RoundedCornerShape(24.dp)).padding(16.dp)) {
                     Column(Modifier.fillMaxWidth().padding(end = 76.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(user?.name ?: "—", style = MaterialTheme.typography.titleLarge, color = ForestGreen)
-                        Text(user?.email.orEmpty(), style = MaterialTheme.typography.bodySmall, fontSize = 13.sp, color = InkSubtle)
+                        user?.displayEmail?.takeIf { it.isNotBlank() }?.let { email ->
+                            Text(email, style = MaterialTheme.typography.bodySmall, fontSize = 13.sp, color = InkSubtle)
+                        }
                         Text(user?.phone?.ifBlank { null } ?: "Nomor telepon belum diisi", style = MaterialTheme.typography.bodySmall, fontSize = 13.sp, color = InkSubtle)
                         Text(user?.domicile?.ifBlank { null } ?: "Domisili belum diisi", style = MaterialTheme.typography.labelSmall, color = InkSubtle)
                     }
@@ -272,6 +275,7 @@ data class EditState(
     val email: String = "",
     val phone: String = "",
     val domicile: String = "",
+    val isPhoneAccount: Boolean = false,
     val nameError: String? = null,
     val emailError: String? = null,
     val phoneError: String? = null,
@@ -289,7 +293,18 @@ class EditProfileViewModel @Inject constructor(private val auth: AuthRepository)
     init {
         viewModelScope.launch {
             val u = auth.currentUser.first()
-            if (u != null) _state.update { it.copy(name = u.name, email = u.email, phone = u.phone, domicile = u.domicile, loaded = true) }
+            if (u != null) {
+                _state.update {
+                    it.copy(
+                        name = u.name,
+                        email = u.displayEmail,
+                        phone = u.phone,
+                        domicile = u.domicile,
+                        isPhoneAccount = u.provider == AuthProvider.PHONE,
+                        loaded = true,
+                    )
+                }
+            }
         }
     }
 
@@ -301,7 +316,7 @@ class EditProfileViewModel @Inject constructor(private val auth: AuthRepository)
     fun save() {
         val s = _state.value
         val nameError = AuthValidation.name(s.name)
-        val emailError = AuthValidation.email(s.email)
+        val emailError = if (s.isPhoneAccount && s.email.isBlank()) null else AuthValidation.email(s.email)
         val phoneError = AuthValidation.phone(s.phone)
         if (nameError != null || emailError != null || phoneError != null) {
             _state.update { it.copy(nameError = nameError, emailError = emailError, phoneError = phoneError) }
